@@ -310,9 +310,6 @@
 
 <dialog id="teamDlg">
   <h2>Team</h2>
-  <h3 id="teamSumTitle">Monatsübersicht</h3>
-  <div class="scroll-x"><table class="ttable" id="teamSum"></table></div>
-  <h3>Konten</h3>
   <div class="scroll-x"><table class="ttable" id="teamUsers"></table></div>
   <p class="muted">Neue Konten müssen freigegeben werden. „Entfernen“ löscht das Profil und alle Arbeitszeiten dieser Person.</p>
   <div class="actions"><button onclick="this.closest('dialog').close()" class="primary">Schließen</button></div>
@@ -767,26 +764,6 @@ $("sigClear").onclick = async () => { await saveProfile({signature:null}); showS
 $("btnTeam").onclick = async () => { await flushSaves(); await loadTeam(); await renderTeam(); $("teamDlg").showModal(); };
 
 async function renderTeam(){
-  const v = $("month").value, [y] = v.split("-");
-  const from = isYear(v) ? `${y}-01-01` : `${v}-01`, to = isYear(v) ? `${y}-12-31` : `${v}-31`;
-  $("teamSumTitle").textContent = "Übersicht " + $("month").selectedOptions[0].textContent;
-  const {data, error} = await sb.from("entries").select("*").gte("day", from).lte("day", to);
-  if(error){ $("teamSum").innerHTML = `<tr><td class="neg">${esc(deMsg(error))}</td></tr>`; return; }
-  const by = {};
-  for(const r of data) (by[r.user_id] = by[r.user_id] || []).push(r);
-  const rows = team.filter(p=>p.approved).map(p => {
-    const st = mergeSettings(p.settings); let h=0, o=0, url=0, kr=0, days=0;
-    for(const r of by[p.id]||[]){
-      const e = fromRow(r), ov = overOf(r.day, e, st);
-      h += hoursOf(e, st); if(ov!==null) o += ov; days++;
-      if(e.shift==="Urlaub") url++; if(e.shift==="Krank") kr++;
-    }
-    return `<tr><td><button class="namelink" data-open="${p.id}">${esc(fullName(p))}</button></td>
-      <td class="num">${days}</td><td class="num">${fmt(h)}</td>
-      <td class="num ${o>0?"pos":o<0?"neg":""}">${fmtSigned(o)}</td><td class="num">${url}</td><td class="num">${kr}</td></tr>`;
-  }).join("");
-  $("teamSum").innerHTML = `<tr><th>Name</th><th class="num">Tage</th><th class="num">Stunden</th><th class="num">Überstunden</th><th class="num">Urlaub</th><th class="num">Krank</th></tr>` + rows;
-
   $("teamUsers").innerHTML = `<tr><th>Name</th><th>E-Mail</th><th>Status</th><th></th></tr>` + team.map(p => {
     const self = p.id === me.id;
     const badge = !p.approved ? `<span class="badge wait">wartet</span>`
@@ -813,7 +790,7 @@ $("teamDlg").addEventListener("click", async ev => {
     q = sb.from("profiles").update({role}).eq("id", id); }
   if(b.dataset.del){ const p = team.find(x=>x.id===b.dataset.del);
     if(!confirm(`${fullName(p)} entfernen? Alle Arbeitszeiten dieser Person werden gelöscht.`)) return;
-    q = sb.from("profiles").delete().eq("id", b.dataset.del); }
+    q = sb.rpc("delete_user", {target: b.dataset.del}); }   // löscht Login + Profil + Zeiten
   if(!q) return;
   b.disabled = true;
   const {error} = await q;
