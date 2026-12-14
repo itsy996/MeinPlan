@@ -104,6 +104,35 @@
   .badge.chef{background:#fff3d6} .badge.admin{background:#e3ecff;color:var(--accent)} .badge.wait{background:#fdecec;color:var(--neg)}
   .namelink{background:none;border:0;padding:0;min-height:0;color:var(--accent);text-decoration:underline}
   .scroll-x{overflow-x:auto}
+  .authbox select{width:100%;margin-top:3px}
+  .depadd{display:flex;gap:8px;margin-top:10px}
+  .depadd input{flex:1;min-width:0}
+  .ttable select{min-height:32px;padding:3px 6px;max-width:200px}
+
+  /* ---------- PDF / Drucken ---------- */
+  #printView{display:none}
+  @media print{
+    @page{size:A4 portrait;margin:10mm}
+    body{background:#fff;font-size:10px}
+    body > *:not(#printView){display:none!important}
+    #printView{display:block;color:#000}
+    .psheet{break-after:page;page-break-after:always}
+    .psheet:last-child{break-after:auto;page-break-after:auto}
+    .phead{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:6px;border-bottom:2px solid #000;padding-bottom:4px}
+    .phead h1{font-size:16px;margin:0}
+    .pmonth{font-size:14px;font-weight:700}
+    .ptable{width:100%;border-collapse:collapse;font-size:9.5px}
+    .ptable th,.ptable td{border:1px solid #bbb;padding:2px 4px;text-align:left;white-space:nowrap}
+    .ptable th{background:#e9eefb}
+    .ptable td.n{text-align:right}
+    .ptable td.note{white-space:normal}
+    .ptable tr.pwe td{background:#f1f4fb}
+    .ptable tfoot td{font-weight:700;background:#f5f5f5}
+    .ptable *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .psig{margin-top:18px;width:240px}
+    .psig img{max-height:60px;max-width:240px;display:block}
+    .psig .pline{border-top:1px solid #000;margin-top:2px;padding-top:2px;font-size:9px}
+  }
 
   @media (max-width:1000px){ main{grid-template-columns:1fr} .wrap{max-height:none} }
 
@@ -184,6 +213,7 @@
     <form id="signupForm" hidden>
       <label>Vorname<input id="suVor" autocomplete="given-name" required></label>
       <label>Nachname<input id="suNach" autocomplete="family-name" required></label>
+      <label>Abteilung<select id="suDep" required><option value="">– bitte wählen –</option></select></label>
       <label>E-Mail<input id="suEmail" type="email" autocomplete="username" required></label>
       <label>Passwort (mind. 8 Zeichen)<input id="suPass" type="password" autocomplete="new-password" minlength="8" required></label>
       <button class="primary go" type="submit">Konto erstellen</button>
@@ -220,7 +250,8 @@
   <span class="status" id="status"></span>
   <div class="hbtns">
     <button id="btnSettings"><span class="long">Einstellungen</span><span class="short">⚙ Einstellungen</span></button>
-    <button id="btnMail" class="primary"><span class="long">✉ Per E-Mail senden</span><span class="short">✉ E-Mail</span></button>
+    <button id="btnPdf" class="primary"><span class="long">⤓ Als PDF speichern</span><span class="short">⤓ PDF</span></button>
+    <button id="btnMail" hidden><span class="long">✉ Per E-Mail senden</span><span class="short">✉ E-Mail</span></button>
     <button id="btnLogout" title="Abmelden"><span class="long">Abmelden</span><span class="short">Abmelden</span></button>
   </div>
 </header>
@@ -288,12 +319,14 @@
   <label class="inline" style="margin-bottom:12px">Sollstunden pro Tag
     <input id="soll" type="number" step="0.25" min="0" style="width:90px">
   </label>
+  <div id="mailFields">
   <label class="inline" style="margin-bottom:8px;flex-wrap:wrap">E-Mail-Empfänger
     <input id="mailTo" type="email" inputmode="email" style="width:320px;max-width:100%">
   </label>
   <label class="inline" style="margin-bottom:12px;flex-wrap:wrap">Meine E-Mail (CC)
     <input id="mailCc" type="email" inputmode="email" placeholder="deine@email.de" style="width:320px;max-width:100%">
   </label>
+  </div>
   <div class="grid" id="settingsGrid">
     <b class="gh">Schicht</b><b class="gh">Beginn</b><b class="gh">Ende</b><b class="gh">Pause von</b><b class="gh">Pause bis</b>
   </div>
@@ -310,10 +343,18 @@
 
 <dialog id="teamDlg">
   <h2>Team</h2>
+  <div id="depAdmin" hidden>
+    <h3>Abteilungen</h3>
+    <div class="scroll-x"><table class="ttable" id="depTable"></table></div>
+    <div class="depadd"><input id="depNew" placeholder="Neue Abteilung, z. B. Disposition"><button id="depAdd" class="primary" type="button">Hinzufügen</button></div>
+    <h3>Konten</h3>
+  </div>
   <div class="scroll-x"><table class="ttable" id="teamUsers"></table></div>
   <p class="muted">Neue Konten müssen freigegeben werden. „Entfernen“ löscht das Profil und alle Arbeitszeiten dieser Person.</p>
   <div class="actions"><button onclick="this.closest('dialog').close()" class="primary">Schließen</button></div>
 </dialog>
+
+<div id="printView"></div>
 
 <script>
 /* =====================================================================
@@ -372,6 +413,13 @@ let S = mergeSettings(); // Einstellungen der angezeigten Person
 let entries = {};       // "YYYY-MM-DD" → {shift,start,end,pStart,pEnd,note}
 let loadedFor = "";     // "userId|Jahr"
 let team = [];          // Chef: alle Profile
+let deps = [];          // Abteilungen
+async function loadDeps(){
+  const {data, error} = await sb.from("departments").select("id,name").order("name");
+  deps = error ? [] : data;
+  return deps;
+}
+const depName = id => (deps.find(d=>d.id===id)||{}).name || "";
 
 /* ---------- Anzeige-Wechsel ---------- */
 function showView(id){ for(const v of ["authView","waitView","appView"]) $(v).hidden = v !== id; }
@@ -397,6 +445,13 @@ const deMsg = e => {
    ANMELDUNG
    ===================================================================== */
 $("tabLogin").onclick = () => { $("tabLogin").classList.add("on"); $("tabSignup").classList.remove("on"); $("loginForm").hidden=false; $("signupForm").hidden=true; authMsg(""); };
+$("tabSignup").addEventListener("click", async () => {
+  if(!sb) return;
+  await loadDeps();
+  $("suDep").innerHTML = `<option value="">– bitte wählen –</option>` + deps.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join("");
+  $("suDep").required = deps.length > 0;      // erstes Konto (Admin) geht auch ohne Abteilung
+  $("suDep").closest("label").hidden = !deps.length;
+});
 $("tabSignup").onclick = () => { $("tabSignup").classList.add("on"); $("tabLogin").classList.remove("on"); $("loginForm").hidden=true; $("signupForm").hidden=false; authMsg(""); };
 
 $("loginForm").onsubmit = async ev => {
@@ -409,7 +464,7 @@ $("signupForm").onsubmit = async ev => {
   ev.preventDefault(); authMsg("Konto wird erstellt …");
   const {data, error} = await sb.auth.signUp({
     email:$("suEmail").value.trim(), password:$("suPass").value,
-    options:{ data:{vorname:$("suVor").value.trim(), nachname:$("suNach").value.trim()},
+    options:{ data:{vorname:$("suVor").value.trim(), nachname:$("suNach").value.trim(), department_id:$("suDep").value},
               emailRedirectTo: location.origin + location.pathname }
   });
   if(error) return authMsg(deMsg(error), true);
@@ -451,8 +506,11 @@ async function start(){
   me = prof;
   if(!me.approved){ showView("waitView"); return; }
   showView("appView");
+  await loadDeps();
   $("chefBar").hidden = !isBoss(me);
-  $("roleLabel").textContent = me.role === "admin" ? "Admin" : "Chef";
+  $("roleLabel").textContent = me.role === "admin" ? "Admin" : `Chef${depName(me.department_id) ? " · " + depName(me.department_id) : ""}`;
+  $("btnMail").hidden = !isBoss(me);          // E-Mail nur für Chef/Admin
+  $("mailFields").hidden = !isBoss(me);
   if(isBoss(me)) await loadTeam();
   await selectPerson(me.id);
 }
@@ -764,39 +822,104 @@ $("sigClear").onclick = async () => { await saveProfile({signature:null}); showS
 $("btnTeam").onclick = async () => { await flushSaves(); await loadTeam(); await renderTeam(); $("teamDlg").showModal(); };
 
 async function renderTeam(){
-  $("teamUsers").innerHTML = `<tr><th>Name</th><th>E-Mail</th><th>Status</th><th></th></tr>` + team.map(p => {
+  const admin = isAdmin(me);
+  $("depAdmin").hidden = !admin;
+  if(admin){
+    await loadDeps();
+    $("depTable").innerHTML = `<tr><th>Abteilung</th><th>Chef</th><th class="num">Personen</th><th></th></tr>` + (deps.length ? deps.map(d => {
+      const members = team.filter(p=>p.department_id===d.id);
+      const chefs = members.filter(p=>p.role==="chef").map(fullName).join(", ") || `<span class="muted">– noch keiner –</span>`;
+      return `<tr><td>${esc(d.name)}</td><td>${chefs}</td><td class="num">${members.length}</td>
+        <td><button class="danger" data-depdel="${d.id}">Löschen</button></td></tr>`;
+    }).join("") : `<tr><td colspan="4" class="muted">Noch keine Abteilungen.</td></tr>`);
+  }
+  $("teamUsers").innerHTML = `<tr><th>Name</th><th>E-Mail</th><th>Abteilung</th><th>Status</th><th></th></tr>` + team.map(p => {
     const self = p.id === me.id;
     const badge = !p.approved ? `<span class="badge wait">wartet</span>`
       : p.role==="admin" ? `<span class="badge admin">Admin</span>`
       : p.role==="chef" ? `<span class="badge chef">Chef</span>` : `<span class="badge">Mitarbeiter</span>`;
-    // Chef: nur freigeben. Admin: auch Rollen ändern und Konten entfernen.
-    const admin = isAdmin(me);
+    const dep = admin && p.role!=="admin"
+      ? `<select data-dep="${p.id}"><option value="">–</option>${deps.map(d=>`<option value="${d.id}"${d.id===p.department_id?" selected":""}>${esc(d.name)}</option>`).join("")}</select>`
+      : esc(depName(p.department_id) || "–");
+    // Chef: nur freigeben. Admin: Abteilung, Rollen, Entfernen.
     const acts = (self || p.role==="admin") ? "" : [
       !p.approved ? `<button class="primary" data-approve="${p.id}">Freigeben</button>` : "",
       admin && p.approved && p.role==="worker" ? `<button data-role="${p.id}|chef">Zum Chef machen</button>` : "",
       admin && p.role==="chef" ? `<button data-role="${p.id}|worker">Chef-Rechte entfernen</button>` : "",
       admin ? `<button class="danger" data-del="${p.id}">Entfernen</button>` : ""].join("");
-    return `<tr><td>${esc(fullName(p))}${self?" (ich)":""}</td><td>${esc(p.email)}</td><td>${badge}</td><td><div class="acts">${acts}</div></td></tr>`;
+    return `<tr><td>${esc(fullName(p))}${self?" (ich)":""}</td><td>${esc(p.email)}</td><td>${dep}</td><td>${badge}</td><td><div class="acts">${acts}</div></td></tr>`;
   }).join("");
 }
 
 $("teamDlg").addEventListener("click", async ev => {
-  const b = ev.target.closest("button"); if(!b) return;
-  if(b.dataset.open){ $("teamDlg").close(); $("person").value = b.dataset.open; return selectPerson(b.dataset.open); }
+  const b = ev.target.closest("button"); if(!b || !b.closest(".ttable, .depadd")) return;
   let q = null;
   if(b.dataset.approve) q = sb.from("profiles").update({approved:true}).eq("id", b.dataset.approve);
-  if(b.dataset.role){ const [id, role] = b.dataset.role.split("|");
-    if(!confirm(role==="chef" ? "Diese Person bekommt Chef-Rechte (sieht und ändert alle Zeiten). Sicher?" : "Chef-Rechte entfernen?")) return;
+  if(b.dataset.role){ const [id, role] = b.dataset.role.split("|"), p = team.find(x=>x.id===id);
+    if(role==="chef" && !p.department_id) return alert("Bitte zuerst eine Abteilung zuweisen.");
+    if(!confirm(role==="chef" ? `${fullName(p)} wird Chef von „${depName(p.department_id)}“ (sieht und ändert die Zeiten dieser Abteilung). Sicher?` : "Chef-Rechte entfernen?")) return;
     q = sb.from("profiles").update({role}).eq("id", id); }
   if(b.dataset.del){ const p = team.find(x=>x.id===b.dataset.del);
     if(!confirm(`${fullName(p)} entfernen? Alle Arbeitszeiten dieser Person werden gelöscht.`)) return;
     q = sb.rpc("delete_user", {target: b.dataset.del}); }   // löscht Login + Profil + Zeiten
+  if(b.dataset.depdel){
+    if(!confirm(`Abteilung „${depName(b.dataset.depdel)}“ löschen? Die Personen bleiben, haben dann aber keine Abteilung.`)) return;
+    q = sb.from("departments").delete().eq("id", b.dataset.depdel); }
+  if(b.id === "depAdd"){
+    const name = $("depNew").value.trim(); if(!name) return $("depNew").focus();
+    q = sb.from("departments").insert({name}); }
   if(!q) return;
   b.disabled = true;
   const {error} = await q;
+  if(error) alert(/duplicate/i.test(error.message) ? "Diese Abteilung gibt es schon." : deMsg(error));
+  else if(b.id === "depAdd") $("depNew").value = "";
+  b.disabled = false;
+  await loadTeam(); await renderTeam();
+});
+$("teamDlg").addEventListener("change", async ev => {
+  const sel = ev.target.closest("select[data-dep]"); if(!sel) return;
+  const {error} = await sb.from("profiles").update({department_id: sel.value || null}).eq("id", sel.dataset.dep);
   if(error) alert(deMsg(error));
   await loadTeam(); await renderTeam();
 });
+$("depNew").addEventListener("keydown", ev => { if(ev.key === "Enter"){ ev.preventDefault(); $("depAdd").click(); } });
+
+/* =====================================================================
+   ALS PDF SPEICHERN (Druckansicht → „Als PDF sichern“)
+   ===================================================================== */
+function buildPrint(){
+  const v = $("month").value, name = fullName(viewed), dep = depName(viewed.department_id);
+  let html = "";
+  for(const [y,m] of monthsOf(v)){
+    let sumH = 0, sumO = 0, rows = "";
+    for(let d=1; d<=new Date(y,m,0).getDate(); d++){
+      const key = `${y}-${pad(m)}-${pad(d)}`, e = entries[key] || {}, wd = new Date(y,m-1,d).getDay();
+      const h = hoursOf(entries[key]), o = overOf(key, entries[key]);
+      sumH += h; if(o!==null) sumO += o;
+      rows += `<tr class="${wd===0||wd===6?"pwe":""}"><td>${pad(d)}.${pad(m)}.${y}</td><td>${DAYS[wd]}</td><td>${esc(e.shift||"")}</td>
+        <td>${e.start||""}</td><td>${e.end||""}</td><td>${e.pStart&&e.pEnd ? e.pStart+"–"+e.pEnd : ""}</td>
+        <td class="n">${h?fmt(h):""}</td><td class="n">${o===null?"":fmtSigned(o)}</td><td class="note">${esc(e.note||"")}</td></tr>`;
+    }
+    html += `<section class="psheet">
+      <div class="phead"><div><h1>Spesenkarte</h1><div>${esc(name)}${dep ? " · " + esc(dep) : ""}</div></div><div class="pmonth">${MONTHS[m-1]} ${y}</div></div>
+      <table class="ptable"><thead><tr><th>Datum</th><th>Tag</th><th>Schicht</th><th>Beginn</th><th>Ende</th><th>Pause</th><th>Stunden</th><th>Überstd.</th><th>Bemerkung</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr><td colspan="6">Summe</td><td class="n">${fmt(sumH)}</td><td class="n">${fmtSigned(sumO)}</td><td></td></tr></tfoot></table>
+      <div class="psig">${viewed.signature ? `<img src="${viewed.signature}" alt="">` : `<div style="height:40px"></div>`}<div class="pline">Unterschrift</div></div>
+    </section>`;
+  }
+  $("printView").innerHTML = html;
+}
+$("btnPdf").onclick = async () => {
+  await flushSaves();
+  buildPrint();
+  const v = $("month").value, [yy, mm] = v.split("-");
+  const label = isYear(v) ? yy : `${MONTHS[Number(mm)-1]} ${yy}`;
+  const oldTitle = document.title;
+  document.title = `Spesenkarte ${fullName(viewed)} ${label}`;          // = Dateiname der PDF
+  window.addEventListener("afterprint", () => { document.title = oldTitle; }, {once:true});
+  setTimeout(() => window.print(), 50);
+};
 
 /* =====================================================================
    EXCEL (ExcelJS) + Unterschrift „Bild in Zelle“ C40
