@@ -101,7 +101,7 @@
   .ttable .acts{display:flex;gap:6px;flex-wrap:wrap}
   .ttable button{min-height:30px;padding:3px 9px;font-size:13px}
   .badge{font-size:11px;border-radius:4px;padding:2px 6px;background:#eef1f5}
-  .badge.chef{background:#fff3d6} .badge.wait{background:#fdecec;color:var(--neg)}
+  .badge.chef{background:#fff3d6} .badge.admin{background:#e3ecff;color:var(--accent)} .badge.wait{background:#fdecec;color:var(--neg)}
   .namelink{background:none;border:0;padding:0;min-height:0;color:var(--accent);text-decoration:underline}
   .scroll-x{overflow-x:auto}
 
@@ -130,10 +130,10 @@
     .card{border-radius:12px}
     thead{display:none}
     #tbl,#tbl tbody,#tbl tr,#tbl td{display:block;width:100%}
-    tr.day{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    #tbl tr.day{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
       grid-template-areas:"date over" "shift shift" "start end" "pStart pEnd" "note note";
       gap:8px 10px;padding:12px;border-bottom:1px solid var(--line)}
-    tr.day td{border:0;padding:0;min-width:0;width:auto;background:transparent!important}
+    #tbl tr.day td{border:0;padding:0;min-width:0;width:auto;background:transparent!important}
     tr.we{background:var(--we)}
     tr.today{box-shadow:inset 4px 0 var(--accent)}
     tr.today td:first-child{box-shadow:none}
@@ -146,8 +146,8 @@
     td.t-pStart{grid-area:pStart} td.t-pEnd{grid-area:pEnd}
     tr.day td.c-over{grid-area:over;text-align:right;align-self:center;font-size:18px}
     tr.day td.c-over::before{display:none}
-    tr.mhead{display:flex;justify-content:space-between;background:#e9eefb}
-    tr.mhead td{padding:12px;font-size:17px;width:auto;background:transparent}
+    #tbl tr.mhead{display:flex;justify-content:space-between;background:#e9eefb}
+    #tbl tr.mhead td{padding:12px;font-size:17px;width:auto;background:transparent}
 
     dialog{width:100%;max-width:none;height:100%;max-height:100%;margin:0;border:0;border-radius:0;padding:14px 14px 0}
     dialog.small{height:auto;margin:auto;border-radius:12px;width:92%;padding:18px}
@@ -209,7 +209,7 @@
 <header>
   <h1>Arbeitszeiterfassung</h1>
   <div class="chefbar" id="chefBar" hidden>
-    <b>Chef</b>
+    <b id="roleLabel">Chef</b>
     <select id="person" aria-label="Mitarbeiter"></select>
     <button id="btnTeam" type="button">👥 Team</button>
   </div>
@@ -221,7 +221,7 @@
   <div class="hbtns">
     <button id="btnSettings"><span class="long">Einstellungen</span><span class="short">⚙ Einstellungen</span></button>
     <button id="btnMail" class="primary"><span class="long">✉ Per E-Mail senden</span><span class="short">✉ E-Mail</span></button>
-    <button id="btnLogout" title="Abmelden"><span class="long">Abmelden</span><span class="short">⎋ Abmelden</span></button>
+    <button id="btnLogout" title="Abmelden"><span class="long">Abmelden</span><span class="short">Abmelden</span></button>
   </div>
 </header>
 
@@ -360,6 +360,8 @@ const fmtSigned = h => (h>0?"+":"") + fmt(h);
 const esc = s => String(s??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
 const isYear = v => !v.includes("-");
 const isWorkday = key => { const [y,m,d]=key.split("-").map(Number); const w=new Date(y,m-1,d).getDay(); return w>0&&w<6; };
+const isBoss = p => !!p && p.approved && (p.role === "chef" || p.role === "admin");
+const isAdmin = p => !!p && p.approved && p.role === "admin";
 const fullName = p => [p?.vorname, p?.nachname].filter(Boolean).join(" ") || p?.email || "?";
 const mergeSettings = raw => {
   const s = Object.assign(structuredClone(DEFAULT_SETTINGS), raw || {});
@@ -455,8 +457,9 @@ async function start(){
   me = prof;
   if(!me.approved){ showView("waitView"); return; }
   showView("appView");
-  $("chefBar").hidden = me.role !== "chef";
-  if(me.role === "chef") await loadTeam();
+  $("chefBar").hidden = !isBoss(me);
+  $("roleLabel").textContent = me.role === "admin" ? "Admin" : "Chef";
+  if(isBoss(me)) await loadTeam();
   await selectPerson(me.id);
 }
 
@@ -534,7 +537,7 @@ async function saveProfile(fields){
   Object.assign(viewed, fields);
   const {error} = await sb.from("profiles").update(fields).eq("id", viewed.id);
   setStatus(error ? "Fehler: " + deMsg(error) : "Gespeichert ✓", !!error);
-  if(!error && me.role === "chef") loadTeam();
+  if(!error && isBoss(me)) loadTeam();
 }
 let nameTimer;
 for(const f of ["vorname","nachname"]) $(f).oninput = () => {
@@ -783,12 +786,16 @@ async function renderTeam(){
 
   $("teamUsers").innerHTML = `<tr><th>Name</th><th>E-Mail</th><th>Status</th><th></th></tr>` + team.map(p => {
     const self = p.id === me.id;
-    const badge = !p.approved ? `<span class="badge wait">wartet</span>` : p.role==="chef" ? `<span class="badge chef">Chef</span>` : `<span class="badge">Mitarbeiter</span>`;
-    const acts = self ? "" : [
+    const badge = !p.approved ? `<span class="badge wait">wartet</span>`
+      : p.role==="admin" ? `<span class="badge admin">Admin</span>`
+      : p.role==="chef" ? `<span class="badge chef">Chef</span>` : `<span class="badge">Mitarbeiter</span>`;
+    // Chef: nur freigeben. Admin: auch Rollen ändern und Konten entfernen.
+    const admin = isAdmin(me);
+    const acts = (self || p.role==="admin") ? "" : [
       !p.approved ? `<button class="primary" data-approve="${p.id}">Freigeben</button>` : "",
-      p.approved && p.role!=="chef" ? `<button data-role="${p.id}|chef">Zum Chef machen</button>` : "",
-      p.role==="chef" ? `<button data-role="${p.id}|worker">Chef-Rechte entfernen</button>` : "",
-      `<button class="danger" data-del="${p.id}">Entfernen</button>`].join("");
+      admin && p.approved && p.role==="worker" ? `<button data-role="${p.id}|chef">Zum Chef machen</button>` : "",
+      admin && p.role==="chef" ? `<button data-role="${p.id}|worker">Chef-Rechte entfernen</button>` : "",
+      admin ? `<button class="danger" data-del="${p.id}">Entfernen</button>` : ""].join("");
     return `<tr><td>${esc(fullName(p))}${self?" (ich)":""}</td><td>${esc(p.email)}</td><td>${badge}</td><td><div class="acts">${acts}</div></td></tr>`;
   }).join("");
 }
