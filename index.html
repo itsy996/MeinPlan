@@ -323,8 +323,8 @@
 /* =====================================================================
    KONFIGURATION – aus Supabase: Project Settings → API
    ===================================================================== */
-const SUPABASE_URL      = "https://DEIN-PROJEKT.supabase.co";
-const SUPABASE_ANON_KEY = "DEIN-ANON-KEY";
+const SUPABASE_URL      = "https://ntjkgepyejgddubkrkzp.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_vc-zRzrPtKE_PvZohrFp9Q_cwnl2a9d";
 /* ===================================================================== */
 
 const SHIFTS = ["Frühschicht","Spätschicht","Nachtschicht","Nachtschicht/Zusatz",
@@ -369,7 +369,7 @@ const mergeSettings = raw => {
 };
 
 /* ---------- Zustand ---------- */
-const sb = (window.supabase && !SUPABASE_URL.includes("DEIN-PROJEKT"))
+const sb = (window.supabase && !SUPABASE_URL.includes("DEIN-PROJEKT") && !SUPABASE_ANON_KEY.includes("DEIN-ANON-KEY"))
   ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 let me = null;          // eigenes Profil
 let viewed = null;      // angezeigte Person (beim Chef wählbar)
