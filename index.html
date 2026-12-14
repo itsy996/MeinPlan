@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arbeitszeiterfassung</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --ink:#1d2330; --muted:#6b7280; --line:#e3e6eb;
+    --accent:#2f5fd0; --we:#f1f4fb; --pos:#15803d; --neg:#b91c1c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;overflow-x:hidden;overflow-x:clip}
+  [hidden]{display:none!important}
+  input,select,button{font:inherit;color:inherit}
+  input,select{border:1px solid var(--line);border-radius:7px;padding:6px 9px;background:#fff;min-height:38px}
+  input:focus,select:focus{outline:2px solid #c9d6f6;border-color:var(--accent)}
+  button{border:1px solid var(--line);background:#fff;border-radius:7px;padding:8px 13px;cursor:pointer;min-height:38px}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.danger{color:var(--neg)}
+  button:disabled{opacity:.6;cursor:default}
+  input[type=checkbox]{min-height:0;width:20px;height:20px;padding:0;justify-self:center;accent-color:var(--accent)}
+  .muted{color:var(--muted);font-size:12px}
+  .pos{color:var(--pos)} .neg{color:var(--neg)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+
+  /* ---------- Anmeldung ---------- */
+  .center{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .authbox{width:100%;max-width:400px;padding:24px}
+  .authbox h1{font-size:20px;margin:0 0 16px}
+  .tabs{display:flex;gap:6px;margin-bottom:16px}
+  .tabs button{flex:1}
+  .tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .authbox label{display:block;font-size:13px;color:var(--muted);margin-top:10px}
+  .authbox input{width:100%;margin-top:3px}
+  .authbox .go{width:100%;margin-top:16px}
+  .msg{margin-top:12px;font-size:14px;padding:8px 10px;border-radius:7px;background:#eef3ff}
+  .msg.err{background:#fdecec;color:var(--neg)}
+  .link{background:none;border:0;color:var(--accent);padding:0;min-height:0;margin-top:12px;font-size:13px;text-decoration:underline}
+
+  /* ---------- Kopf ---------- */
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;position:sticky;top:0;z-index:5}
+  header h1{font-size:18px;margin:0 10px 0 0}
+  label.inline{display:flex;gap:6px;align-items:center;color:var(--muted)}
+  header input{width:150px}
+  .spacer{flex:1}
+  .hbtns{display:flex;gap:8px;flex-wrap:wrap}
+  .status{font-size:12px;color:var(--muted);min-width:90px;text-align:right}
+  .status.err{color:var(--neg)}
+  .short{display:none}
+  .chefbar{width:100%;display:flex;gap:10px;align-items:center;background:#fff7e6;border:1px solid #f3d9a4;border-radius:8px;padding:6px 10px}
+  .chefbar select{min-width:220px}
+
+  main{margin:16px 0;padding:0 16px;display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px}
+  @media (min-width:1600px){ main{grid-template-columns:minmax(0,1fr) 320px} }
+
+  /* ---------- Tabelle ---------- */
+  table{border-collapse:collapse;width:100%;table-layout:auto}
+  th,td{padding:6px 5px;border-bottom:1px solid var(--line);text-align:left}
+  th{font-size:12px;color:var(--muted);font-weight:600;background:#fafbfc;position:sticky;top:0;z-index:1;white-space:nowrap}
+  td{white-space:nowrap}
+  td input,td select{width:100%}
+  td.c-shift{min-width:150px;width:12%}
+  td.c-time{min-width:100px;width:8%}
+  td.c-note{min-width:150px;width:40%}
+  td.c-over{min-width:90px}
+  tr.we td{background:var(--we)}
+  tr.today td:first-child{box-shadow:inset 3px 0 var(--accent)}
+  tr.mhead td{background:#e9eefb;font-weight:600}
+  td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+  .wd-m{display:none}
+  .wrap{overflow:auto;max-height:calc(100vh - 130px)}
+
+  aside .card{padding:14px 16px;margin-bottom:16px}
+  aside h2{font-size:14px;margin:0 0 10px}
+  .row{display:flex;justify-content:space-between;padding:3px 0}
+  .row b{font-variant-numeric:tabular-nums}
+  .big{font-size:22px}
+  #sigBox{display:flex;align-items:center;justify-content:center;min-height:100px;border:1px dashed #c4cad4;border-radius:8px;background:#fff;padding:8px}
+  #sigImg{display:none;max-width:100%;max-height:100px}
+  #sigImg[src]{display:block}
+  .sigbar{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px}
+  .sigbar button{min-height:32px;padding:4px 10px}
+
+  /* ---------- Dialoge ---------- */
+  dialog{border:1px solid var(--line);border-radius:10px;padding:18px;max-width:960px;width:96%;max-height:92vh;overflow:auto}
+  dialog h2{margin:0 0 12px;font-size:16px}
+  dialog h3{font-size:14px;margin:20px 0 8px}
+  .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+  .grid{display:grid;grid-template-columns:minmax(150px,1fr) repeat(4,minmax(95px,auto)) repeat(3,minmax(70px,auto));gap:6px 8px;align-items:center}
+  .grid .gh{font-size:12px;color:var(--muted);white-space:normal}
+  .srow,.sl{display:contents}
+  .sl span{display:none}
+  .ttable{width:100%;border-collapse:collapse;font-size:14px}
+  .ttable th,.ttable td{padding:7px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .ttable td.num,.ttable th.num{text-align:right}
+  .ttable .acts{display:flex;gap:6px;flex-wrap:wrap}
+  .ttable button{min-height:30px;padding:3px 9px;font-size:13px}
+  .badge{font-size:11px;border-radius:4px;padding:2px 6px;background:#eef1f5}
+  .badge.chef{background:#fff3d6} .badge.wait{background:#fdecec;color:var(--neg)}
+  .namelink{background:none;border:0;padding:0;min-height:0;color:var(--accent);text-decoration:underline}
+  .scroll-x{overflow-x:auto}
+
+  @media (max-width:1000px){ main{grid-template-columns:1fr} .wrap{max-height:none} }
+
+  /* ---------- Handy ---------- */
+  @media (max-width:700px){
+    body{font-size:16px}
+    input,select,button{font-size:16px}
+    input[type=time]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;text-align:left;line-height:24px}
+    header{padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top));
+      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+    header h1,header .spacer,header .lt{display:none}
+    header label.l-month,.hbtns,.chefbar,.status{grid-column:1 / -1}
+    header input,header select,label.inline{width:100%;min-width:0}
+    header input,header select{min-height:40px;padding:6px 8px}
+    label.inline{display:block}
+    .hbtns{flex-wrap:nowrap}
+    .hbtns button{flex:1;min-height:38px;padding:6px 2px;font-size:13px;white-space:nowrap}
+    .long{display:none} .short{display:inline}
+    .status{text-align:left;min-height:0}
+    .status:empty{display:none}
+    .chefbar{flex-wrap:wrap;padding:6px}
+    .chefbar select{min-width:0;flex:1}
+    main{padding:0 8px 90px;margin-top:10px;gap:12px}
+    .card{border-radius:12px}
+    thead{display:none}
+    #tbl,#tbl tbody,#tbl tr,#tbl td{display:block;width:100%}
+    tr.day{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+      grid-template-areas:"date over" "shift shift" "start end" "pStart pEnd" "note note";
+      gap:8px 10px;padding:12px;border-bottom:1px solid var(--line)}
+    tr.day td{border:0;padding:0;min-width:0;width:auto;background:transparent!important}
+    tr.we{background:var(--we)}
+    tr.today{box-shadow:inset 4px 0 var(--accent)}
+    tr.today td:first-child{box-shadow:none}
+    tr.day td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+    td.c-date{grid-area:date;font-weight:700;align-self:center}
+    .wd-m{display:inline;font-weight:400;color:var(--muted)}
+    td.c-day{display:none!important}
+    td.c-shift{grid-area:shift} td.c-note{grid-area:note}
+    td.t-start{grid-area:start} td.t-end{grid-area:end}
+    td.t-pStart{grid-area:pStart} td.t-pEnd{grid-area:pEnd}
+    tr.day td.c-over{grid-area:over;text-align:right;align-self:center;font-size:18px}
+    tr.day td.c-over::before{display:none}
+    tr.mhead{display:flex;justify-content:space-between;background:#e9eefb}
+    tr.mhead td{padding:12px;font-size:17px;width:auto;background:transparent}
+
+    dialog{width:100%;max-width:none;height:100%;max-height:100%;margin:0;border:0;border-radius:0;padding:14px 14px 0}
+    dialog.small{height:auto;margin:auto;border-radius:12px;width:92%;padding:18px}
+    .gh{display:none}
+    .grid{display:block}
+    .srow{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
+    .sname{grid-column:1 / -1;font-weight:600}
+    .sl{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);min-width:0}
+    .sl span{display:block}
+    .sl.chk{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
+    .sl.chk input{width:22px;height:22px}
+    .actions{position:sticky;bottom:0;background:#fff;margin:14px -14px 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+    dialog.small .actions{position:static;margin:14px 0 0;padding:0;border:0}
+    .actions button{flex:1}
+  }
+</style>
+</head>
+<body>
+
+<!-- ===================== Anmeldung ===================== -->
+<div id="authView" class="center" hidden>
+  <div class="card authbox">
+    <h1>Arbeitszeiterfassung</h1>
+    <div class="tabs">
+      <button id="tabLogin" class="on" type="button">Anmelden</button>
+      <button id="tabSignup" type="button">Registrieren</button>
+    </div>
+    <form id="loginForm">
+      <label>E-Mail<input id="liEmail" type="email" autocomplete="username" required></label>
+      <label>Passwort<input id="liPass" type="password" autocomplete="current-password" required></label>
+      <button class="primary go" type="submit">Anmelden</button>
+      <button class="link" id="forgot" type="button">Passwort vergessen?</button>
+    </form>
+    <form id="signupForm" hidden>
+      <label>Vorname<input id="suVor" autocomplete="given-name" required></label>
+      <label>Nachname<input id="suNach" autocomplete="family-name" required></label>
+      <label>E-Mail<input id="suEmail" type="email" autocomplete="username" required></label>
+      <label>Passwort (mind. 8 Zeichen)<input id="suPass" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button class="primary go" type="submit">Konto erstellen</button>
+    </form>
+    <div id="authMsg" class="msg" hidden></div>
+  </div>
+</div>
+
+<!-- ===================== Warten auf Freigabe ===================== -->
+<div id="waitView" class="center" hidden>
+  <div class="card authbox">
+    <h1>Fast geschafft</h1>
+    <p id="waitText">Dein Konto wurde erstellt. Der Chef muss es noch freigeben – danach kannst du loslegen.</p>
+    <div class="actions" style="justify-content:flex-start">
+      <button id="waitReload" class="primary">Erneut prüfen</button>
+      <button id="waitLogout">Abmelden</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== App ===================== -->
+<div id="appView" hidden>
+<header>
+  <h1>Arbeitszeiterfassung</h1>
+  <div class="chefbar" id="chefBar" hidden>
+    <b>Chef</b>
+    <select id="person" aria-label="Mitarbeiter"></select>
+    <button id="btnTeam" type="button">👥 Team</button>
+  </div>
+  <label class="inline l-vor"><span class="lt">Vorname</span> <input id="vorname" autocomplete="given-name" placeholder="Vorname"></label>
+  <label class="inline l-nach"><span class="lt">Nachname</span> <input id="nachname" autocomplete="family-name" placeholder="Nachname"></label>
+  <label class="inline l-month"><span class="lt">Zeitraum</span> <select id="month"></select></label>
+  <span class="spacer"></span>
+  <span class="status" id="status"></span>
+  <div class="hbtns">
+    <button id="btnSettings"><span class="long">Einstellungen</span><span class="short">⚙ Einstellungen</span></button>
+    <button id="btnMail" class="primary"><span class="long">✉ Per E-Mail senden</span><span class="short">✉ E-Mail</span></button>
+    <button id="btnLogout" title="Abmelden"><span class="long">Abmelden</span><span class="short">⎋ Abmelden</span></button>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <div class="wrap">
+      <table id="tbl">
+        <thead><tr>
+          <th>Datum</th><th>Tag</th><th>Schicht</th><th>Beginn</th><th>Ende</th>
+          <th>Pause von</th><th>Pause bis</th><th>Überstunden</th><th>Bemerkung</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2 id="sumTitle">Übersicht</h2>
+      <div class="row"><span>Überstunden</span><b id="sOver" class="big">0,00</b></div>
+      <div class="row"><span>Gearbeitete Stunden</span><b id="sIst">0,00</b></div>
+      <div class="row"><span>Soll (eingetragene Tage)</span><b id="sSoll">0,00</b></div>
+    </div>
+    <div class="card">
+      <h2>Schichten</h2>
+      <div id="counts"></div>
+    </div>
+    <div class="card" id="sigCard">
+      <h2>Unterschrift</h2>
+      <div id="sigBox"><img id="sigImg" alt="Unterschrift"><span class="muted" id="sigEmpty">Noch keine Unterschrift</span></div>
+      <div class="sigbar">
+        <button id="sigUpload" type="button" class="primary">Bild hochladen</button>
+        <button id="sigClear" type="button">Löschen</button>
+      </div>
+      <p class="muted">PNG oder JPG – wird in Excel in Zelle C40 eingefügt.</p>
+      <input type="file" id="sigFile" accept="image/*" hidden>
+    </div>
+    <div class="card">
+      <button id="btnClear" style="width:100%">Zeitraum leeren</button>
+      <p class="muted">Gespeichert in der Datenbank – auf allen Geräten gleich.</p>
+    </div>
+  </aside>
+</main>
+</div>
+
+<!-- ===================== Dialoge ===================== -->
+<dialog id="shareDlg" class="small" style="max-width:340px">
+  <p style="margin:0 0 14px">Die Spesenkarte ist fertig.</p>
+  <div class="actions">
+    <button onclick="this.closest('dialog').close()">Abbrechen</button>
+    <button id="shareGo" class="primary">Teilen / Senden</button>
+  </div>
+</dialog>
+
+<dialog id="pwDlg" class="small" style="max-width:380px">
+  <h2>Neues Passwort</h2>
+  <input id="pwNew" type="password" minlength="8" autocomplete="new-password" placeholder="mind. 8 Zeichen" style="width:100%">
+  <div id="pwMsg" class="msg" hidden></div>
+  <div class="actions"><button id="pwSave" class="primary">Speichern</button></div>
+</dialog>
+
+<dialog id="dlg">
+  <h2 id="setTitle">Einstellungen</h2>
+  <label class="inline" style="margin-bottom:12px">Sollstunden pro Tag (Mo–Fr)
+    <input id="soll" type="number" step="0.25" min="0" style="width:90px">
+  </label>
+  <label class="inline" style="margin-bottom:8px;flex-wrap:wrap">E-Mail-Empfänger
+    <input id="mailTo" type="email" inputmode="email" style="width:320px;max-width:100%">
+  </label>
+  <label class="inline" style="margin-bottom:12px;flex-wrap:wrap">Meine E-Mail (CC)
+    <input id="mailCc" type="email" inputmode="email" placeholder="deine@email.de" style="width:320px;max-width:100%">
+  </label>
+  <p class="muted">Standardzeiten werden beim Auswählen der Schicht automatisch eingetragen. „Gutschrift“ = Tag zählt mit den Sollstunden, ohne Zeiten (z. B. Urlaub, Krank). „Keine Ü-Std.“ = an diesem Tag entstehen keine Überstunden (z. B. Feiertag Dienst). „Wochenend-Satz“ = Stunden zählen nicht als Überstunden (z. B. Wochenende Dienst).</p>
+  <div class="grid" id="settingsGrid">
+    <b class="gh">Schicht</b><b class="gh">Beginn</b><b class="gh">Ende</b><b class="gh">Pause von</b><b class="gh">Pause bis</b><b class="gh">Gutschrift</b><b class="gh">Keine Ü-Std.</b><b class="gh">Wochenend-Satz</b>
+  </div>
+  <div id="localImport" hidden>
+    <h3>Alte Daten übernehmen</h3>
+    <p class="muted" id="localInfo"></p>
+    <button id="btnLocalImport" type="button">Daten aus diesem Browser hochladen</button>
+  </div>
+  <div class="actions">
+    <button id="dlgCancel">Abbrechen</button>
+    <button id="dlgSave" class="primary">Speichern</button>
+  </div>
+</dialog>
+
+<dialog id="teamDlg">
+  <h2>Team</h2>
+  <h3 id="teamSumTitle">Monatsübersicht</h3>
+  <div class="scroll-x"><table class="ttable" id="teamSum"></table></div>
+  <h3>Konten</h3>
+  <div class="scroll-x"><table class="ttable" id="teamUsers"></table></div>
+  <p class="muted">Neue Konten müssen freigegeben werden. „Entfernen“ löscht das Profil und alle Arbeitszeiten dieser Person.</p>
+  <div class="actions"><button onclick="this.closest('dialog').close()" class="primary">Schließen</button></div>
+</dialog>
+
+<script>
+/* =====================================================================
+   KONFIGURATION – aus Supabase: Project Settings → API
+   ===================================================================== */
+const SUPABASE_URL      = "https://DEIN-PROJEKT.supabase.co";
+const SUPABASE_ANON_KEY = "DEIN-ANON-KEY";
+/* ===================================================================== */
+
+const SHIFTS = ["Frühschicht","Spätschicht","Nachtschicht","Nachtschicht/Zusatz",
+  "Wochenende Dienst Kassel","Wochenende Dienst Damme",
+  "Telefonbereitschaft","Urlaub","Geschäftsreise mit Übernachtung","Geschäftsreise ohne Übernachtung",
+  "Krank","Feiertag Dienst","Training","Feiertag","Ü-Abbau","zusätzliche Schicht","Sonstiges"];
+const MONTHS = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+const DAYS = ["So","Mo","Di","Mi","Do","Fr","Sa"];
+const YEARS = [2026, 2027];
+const TIME_FIELDS = ["start","end","pStart","pEnd"];
+const TIME_LABELS = {start:"Beginn",end:"Ende",pStart:"Pause von",pEnd:"Pause bis"};
+const XL_HEAD = ["Datum","Tag","Schicht","Beginn","Ende","Pause von","Pause bis","Stunden","Überstunden","Bemerkung"];
+const LOCAL_KEY = "arbeitszeit_v1";          // Daten der alten Version (nur Browser)
+const DEFAULT_MAIL_TO = "Detlef.Hartmann@diebel-spedition.de";
+const DEFAULT_SETTINGS = {
+  soll: 8, mailTo: DEFAULT_MAIL_TO, mailCc: "",
+  shifts: {
+    "Frühschicht":{start:"06:00",end:"14:30",pStart:"10:00",pEnd:"10:30"},
+    "Spätschicht":{start:"14:00",end:"22:30",pStart:"18:00",pEnd:"18:30"},
+    "Nachtschicht":{start:"22:00",end:"06:30",pStart:"02:00",pEnd:"02:30"},
+    "Urlaub":{credit:true}, "Krank":{credit:true}, "Feiertag":{credit:true},
+    "Feiertag Dienst":{noOver:true},
+    "Wochenende Dienst Kassel":{weRate:true}, "Wochenende Dienst Damme":{weRate:true}
+  }
+};
+// Spalten in der Datenbank ↔ Felder in der Seite
+const COLS = {shift:"shift", start:"start_time", end:"end_time", pStart:"p_start", pEnd:"p_end", note:"note"};
+
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,"0");
+const fmt = h => h.toFixed(2).replace(".",",");
+const fmtSigned = h => (h>0?"+":"") + fmt(h);
+const esc = s => String(s??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+const isYear = v => !v.includes("-");
+const isWorkday = key => { const [y,m,d]=key.split("-").map(Number); const w=new Date(y,m-1,d).getDay(); return w>0&&w<6; };
+const fullName = p => [p?.vorname, p?.nachname].filter(Boolean).join(" ") || p?.email || "?";
+const mergeSettings = raw => {
+  const s = Object.assign(structuredClone(DEFAULT_SETTINGS), raw || {});
+  if(!raw || !raw.shifts) s.shifts = structuredClone(DEFAULT_SETTINGS.shifts);
+  if(!s.mailTo) s.mailTo = DEFAULT_MAIL_TO;
+  return s;
+};
+
+/* ---------- Zustand ---------- */
+const sb = (window.supabase && !SUPABASE_URL.includes("DEIN-PROJEKT"))
+  ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+let me = null;          // eigenes Profil
+let viewed = null;      // angezeigte Person (beim Chef wählbar)
+let S = mergeSettings(); // Einstellungen der angezeigten Person
+let entries = {};       // "YYYY-MM-DD" → {shift,start,end,pStart,pEnd,note}
+let loadedFor = "";     // "userId|Jahr"
+let team = [];          // Chef: alle Profile
+
+/* ---------- Anzeige-Wechsel ---------- */
+function showView(id){ for(const v of ["authView","waitView","appView"]) $(v).hidden = v !== id; }
+function authMsg(t, err){ const m=$("authMsg"); m.hidden=!t; m.textContent=t||""; m.className="msg"+(err?" err":""); }
+let statusTimer;
+function setStatus(t, err){
+  $("status").textContent = t; $("status").className = "status" + (err?" err":"");
+  clearTimeout(statusTimer);
+  if(t && !err && t.startsWith("Gespeichert")) statusTimer = setTimeout(()=>$("status").textContent="", 2500);
+}
+const deMsg = e => {
+  const m = (e && e.message) || String(e);
+  if(/Invalid login credentials/i.test(m)) return "E-Mail oder Passwort falsch.";
+  if(/Email not confirmed/i.test(m)) return "Bitte zuerst die E-Mail bestätigen (Link im Postfach).";
+  if(/already registered/i.test(m)) return "Diese E-Mail ist schon registriert.";
+  if(/Password should be/i.test(m)) return "Passwort zu kurz (mind. 8 Zeichen).";
+  if(/Failed to fetch|NetworkError/i.test(m)) return "Keine Verbindung zum Server.";
+  return m;
+};
+
+/* =====================================================================
+   ANMELDUNG
+   ===================================================================== */
+$("tabLogin").onclick = () => { $("tabLogin").classList.add("on"); $("tabSignup").classList.remove("on"); $("loginForm").hidden=false; $("signupForm").hidden=true; authMsg(""); };
+$("tabSignup").onclick = () => { $("tabSignup").classList.add("on"); $("tabLogin").classList.remove("on"); $("loginForm").hidden=true; $("signupForm").hidden=false; authMsg(""); };
+
+$("loginForm").onsubmit = async ev => {
+  ev.preventDefault(); authMsg("Anmelden …");
+  const {error} = await sb.auth.signInWithPassword({email:$("liEmail").value.trim(), password:$("liPass").value});
+  if(error) return authMsg(deMsg(error), true);
+  authMsg(""); start();
+};
+$("signupForm").onsubmit = async ev => {
+  ev.preventDefault(); authMsg("Konto wird erstellt …");
+  const {data, error} = await sb.auth.signUp({
+    email:$("suEmail").value.trim(), password:$("suPass").value,
+    options:{ data:{vorname:$("suVor").value.trim(), nachname:$("suNach").value.trim()},
+              emailRedirectTo: location.origin + location.pathname }
+  });
+  if(error) return authMsg(deMsg(error), true);
+  if(!data.session) authMsg("Fast fertig: Bitte den Bestätigungslink in deiner E-Mail öffnen. Danach muss der Chef dein Konto freigeben.");
+  else start();
+};
+$("forgot").onclick = async () => {
+  const email = $("liEmail").value.trim();
+  if(!email) return authMsg("Bitte oben deine E-Mail eintragen und nochmal klicken.", true);
+  const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname});
+  authMsg(error ? deMsg(error) : "E-Mail zum Zurücksetzen wurde gesendet.", !!error);
+};
+$("pwSave").onclick = async () => {
+  const {error} = await sb.auth.updateUser({password:$("pwNew").value});
+  const m=$("pwMsg"); m.hidden=false; m.className="msg"+(error?" err":"");
+  m.textContent = error ? deMsg(error) : "Passwort geändert ✓";
+  if(!error) setTimeout(()=>{ $("pwDlg").close(); start(); }, 800);
+};
+async function logout(){ await flushSaves(); await sb.auth.signOut(); me = viewed = null; entries = {}; loadedFor = ""; $("tabLogin").click(); showView("authView"); }
+$("btnLogout").onclick = logout;
+$("waitLogout").onclick = logout;
+$("waitReload").onclick = () => start();
+
+/* =====================================================================
+   START
+   ===================================================================== */
+async function start(){
+  if(!sb){
+    showView("authView");
+    authMsg("Die Seite ist noch nicht mit der Datenbank verbunden. In index.html oben SUPABASE_URL und SUPABASE_ANON_KEY eintragen.", true);
+    $("loginForm").hidden = $("signupForm").hidden = true;
+    return;
+  }
+  const {data:{session}} = await sb.auth.getSession();
+  if(!session) return showView("authView");
+  const {data:prof, error} = await sb.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
+  if(error){ showView("authView"); return authMsg(deMsg(error), true); }
+  if(!prof){ showView("waitView"); $("waitText").textContent = "Für dieses Konto gibt es kein Profil (evtl. vom Chef entfernt)."; return; }
+  me = prof;
+  if(!me.approved){ showView("waitView"); return; }
+  showView("appView");
+  $("chefBar").hidden = me.role !== "chef";
+  if(me.role === "chef") await loadTeam();
+  await selectPerson(me.id);
+}
+
+sb && sb.auth.onAuthStateChange((event) => {
+  if(event === "PASSWORD_RECOVERY"){ $("pwMsg").hidden = true; $("pwDlg").showModal(); }
+});
+
+/* ---------- Chef: Team laden / Person wählen ---------- */
+async function loadTeam(){
+  const {data, error} = await sb.from("profiles").select("*").order("nachname");
+  if(error) return setStatus(deMsg(error), true);
+  team = data;
+  const sel = $("person"), cur = viewed?.id || me.id;
+  sel.innerHTML = team.filter(p=>p.approved).map(p =>
+    `<option value="${p.id}">${esc(fullName(p))}${p.id===me.id?" (ich)":""}</option>`).join("");
+  sel.value = cur;
+}
+$("person").onchange = () => selectPerson($("person").value);
+
+async function selectPerson(id){
+  await flushSaves();
+  viewed = id === me.id ? me : team.find(p=>p.id===id);
+  if(!viewed) return;
+  S = mergeSettings(viewed.settings);
+  $("vorname").value = viewed.vorname || ""; $("nachname").value = viewed.nachname || "";
+  showSignature();
+  loadedFor = "";
+  await ensureLoaded();
+  render();
+}
+
+/* ---------- Arbeitszeiten laden ---------- */
+async function ensureLoaded(){
+  const y = $("month").value.slice(0,4), keyNow = `${viewed.id}|${y}`;
+  if(loadedFor === keyNow) return;
+  setStatus("Lädt …");
+  const {data, error} = await sb.from("entries").select("*")
+    .eq("user_id", viewed.id).gte("day", `${y}-01-01`).lte("day", `${y}-12-31`);
+  if(error) return setStatus(deMsg(error), true);
+  entries = {};
+  for(const r of data) entries[r.day] = fromRow(r);
+  loadedFor = keyNow; setStatus("");
+}
+const fromRow = r => Object.fromEntries(Object.entries(COLS).map(([k,c])=>[k, r[c]||""]));
+const toRow = (uid, day, e) => Object.assign({user_id:uid, day, updated_at:new Date().toISOString(), updated_by:me.id},
+  Object.fromEntries(Object.entries(COLS).map(([k,c])=>[c, (e&&e[k])||""])));
+const isEmpty = e => !e || (!e.shift && TIME_FIELDS.every(t=>!e[t]) && !e.note);
+
+/* ---------- Speichern (automatisch, kurz verzögert) ---------- */
+const pending = new Map();   // day → timer
+function queueSave(day){
+  clearTimeout(pending.get(day)?.t);
+  const uid = viewed.id;
+  pending.set(day, {uid, t: setTimeout(()=>saveDay(uid, day), 700)});
+  setStatus("Speichert …");
+}
+async function saveDay(uid, day){
+  pending.delete(day);
+  const e = uid === viewed.id ? entries[day] : null;
+  const q = isEmpty(e)
+    ? sb.from("entries").delete().eq("user_id", uid).eq("day", day)
+    : sb.from("entries").upsert(toRow(uid, day, e));
+  const {error} = await q;
+  if(error) setStatus("Fehler beim Speichern: " + deMsg(error), true);
+  else if(!pending.size) setStatus("Gespeichert ✓");
+}
+async function flushSaves(){
+  const jobs = [...pending.entries()].map(([day, p]) => { clearTimeout(p.t); return saveDay(p.uid, day); });
+  await Promise.all(jobs);
+}
+window.addEventListener("beforeunload", ev => { if(pending.size){ flushSaves(); ev.preventDefault(); ev.returnValue = ""; } });
+
+/* ---------- Profil speichern (Name, Einstellungen, Unterschrift) ---------- */
+async function saveProfile(fields){
+  Object.assign(viewed, fields);
+  const {error} = await sb.from("profiles").update(fields).eq("id", viewed.id);
+  setStatus(error ? "Fehler: " + deMsg(error) : "Gespeichert ✓", !!error);
+  if(!error && me.role === "chef") loadTeam();
+}
+let nameTimer;
+for(const f of ["vorname","nachname"]) $(f).oninput = () => {
+  viewed[f] = $(f).value;
+  clearTimeout(nameTimer);
+  nameTimer = setTimeout(()=>saveProfile({vorname:$("vorname").value.trim(), nachname:$("nachname").value.trim()}), 800);
+};
+
+/* =====================================================================
+   BERECHNUNG
+   ===================================================================== */
+const cfgOf = (st, shift) => (st.shifts||{})[shift] || {};
+function span(a, b){ if(!a||!b) return 0; const [ah,am]=a.split(":").map(Number), [bh,bm]=b.split(":").map(Number); let m=(bh*60+bm)-(ah*60+am); if(m<0) m+=1440; return m; }
+function hoursOf(e, st=S){
+  if(!e) return 0;
+  if(e.shift && cfgOf(st,e.shift).credit && !e.start && !e.end) return Number(st.soll)||0;
+  if(!e.start || !e.end) return 0;
+  let mins = span(e.start, e.end); if(mins===0) mins = 1440;
+  if(e.pStart && e.pEnd) mins -= span(e.pStart, e.pEnd);
+  return Math.max(0, mins/60);
+}
+function overOf(key, e, st=S){
+  if(!e || (!e.shift && !e.start && !e.end)) return null;
+  const c = cfgOf(st, e.shift);
+  if(e.shift && (c.noOver || c.weRate)) return 0;
+  return hoursOf(e, st) - (isWorkday(key) ? (Number(st.soll)||0) : 0);
+}
+
+/* =====================================================================
+   TABELLE
+   ===================================================================== */
+(function initPeriods(){
+  const sel = $("month");
+  for(const y of YEARS){
+    const g = document.createElement("optgroup"); g.label = y;
+    g.appendChild(new Option(`Ganzes Jahr ${y}`, String(y)));
+    for(let m=0;m<12;m++) g.appendChild(new Option(`${MONTHS[m]} ${y}`, `${y}-${pad(m+1)}`));
+    sel.appendChild(g);
+  }
+  const has = v => [...sel.options].some(o=>o.value===v);
+  const now = new Date(), cur = `${now.getFullYear()}-${pad(now.getMonth()+1)}`;
+  let last = null; try{ last = localStorage.getItem("az_lastMonth"); }catch(e){}
+  sel.value = last && has(last) ? last : (has(cur) ? cur : "2026-01");
+})();
+$("month").onchange = async () => {
+  try{ localStorage.setItem("az_lastMonth", $("month").value); }catch(e){}
+  await flushSaves(); await ensureLoaded(); render();
+};
+
+function monthsOf(v){
+  if(isYear(v)) return Array.from({length:12},(_,i)=>[Number(v), i+1]);
+  const [y,m] = v.split("-").map(Number); return [[y,m]];
+}
+function setOverCell(td, v){
+  td.textContent = v===null ? "" : fmtSigned(v);
+  td.classList.remove("pos","neg");
+  if(v>0) td.classList.add("pos"); else if(v<0) td.classList.add("neg");
+}
+
+function render(){
+  const tb = $("tbody"); tb.innerHTML = "";
+  const year = isYear($("month").value);
+  const todayStr = new Date().toISOString().slice(0,10);
+  for(const [y,m] of monthsOf($("month").value)){
+    if(year){
+      const h = document.createElement("tr"); h.className = "mhead"; h.dataset.month = `${y}-${pad(m)}`;
+      h.innerHTML = `<td colspan="7">${MONTHS[m-1]} ${y}</td><td class="num msum"></td><td></td>`;
+      tb.appendChild(h);
+    }
+    for(let d=1; d<=new Date(y,m,0).getDate(); d++){
+      const key = `${y}-${pad(m)}-${pad(d)}`, e = entries[key] || {}, wd = new Date(y,m-1,d).getDay();
+      const tr = document.createElement("tr");
+      tr.className = "day" + (wd===0||wd===6 ? " we" : "") + (key===todayStr ? " today" : "");
+      tr.innerHTML = `
+        <td class="c-date">${pad(d)}.${pad(m)}.${y}<span class="wd-m"> · ${DAYS[wd]}</span></td><td class="c-day">${DAYS[wd]}</td>
+        <td class="c-shift" data-l="Schicht"><select data-f="shift"><option value=""></option>${SHIFTS.map(s=>`<option${s===e.shift?" selected":""}>${s}</option>`).join("")}</select></td>
+        ${TIME_FIELDS.map(f=>`<td class="c-time t-${f}" data-l="${TIME_LABELS[f]}"><input type="time" data-f="${f}" value="${e[f]||""}"></td>`).join("")}
+        <td class="num c-over ov" data-l="Überstunden"></td>
+        <td class="c-note" data-l="Bemerkung"><input data-f="note" value="${esc(e.note)}"></td>`;
+      setOverCell(tr.querySelector(".ov"), overOf(key, entries[key]));
+      tr.addEventListener("input", ev => onEdit(key, tr, ev.target));
+      tb.appendChild(tr);
+    }
+  }
+  summary();
+}
+
+function onEdit(key, tr, el){
+  const f = el.dataset.f; if(!f) return;
+  const e = entries[key] || (entries[key] = {});
+  e[f] = el.value;
+  if(f==="shift"){
+    const c = cfgOf(S, el.value);
+    if(c.start || c.end || c.credit){
+      for(const t of TIME_FIELDS){ e[t] = c[t]||""; tr.querySelector(`[data-f=${t}]`).value = e[t]; }
+    }
+  }
+  if(isEmpty(e)) delete entries[key];
+  setOverCell(tr.querySelector(".ov"), overOf(key, entries[key]));
+  queueSave(key); summary();
+}
+
+function periodEntries(src=entries){
+  const p = $("month").value + "-";
+  return Object.entries(src).filter(([k])=>k.startsWith(p)).sort();
+}
+function summary(){
+  const v = $("month").value;
+  $("sumTitle").textContent = (isYear(v) ? `Übersicht ${v}` : "Monatsübersicht") + (viewed && viewed.id !== me.id ? ` – ${fullName(viewed)}` : "");
+  let ist = 0, soll = 0, over = 0; const counts = {}, perMonth = {};
+  for(const [k,e] of periodEntries()){
+    const o = overOf(k,e), h = hoursOf(e);
+    ist += h;
+    if(o!==null){ over += o; soll += h - o; perMonth[k.slice(0,7)] = (perMonth[k.slice(0,7)]||0) + o; }
+    if(e.shift) counts[e.shift] = (counts[e.shift]||0) + 1;
+  }
+  $("sIst").textContent = fmt(ist); $("sSoll").textContent = fmt(soll);
+  $("sOver").textContent = fmtSigned(over); $("sOver").className = "big " + (over>0?"pos":over<0?"neg":"");
+  document.querySelectorAll("tr.mhead").forEach(r=>{
+    const s = perMonth[r.dataset.month], td = r.querySelector(".msum");
+    td.textContent = s===undefined ? "" : fmtSigned(s);
+    td.className = "num msum " + (s>0?"pos":s<0?"neg":"");
+  });
+  $("counts").innerHTML = Object.keys(counts).length
+    ? SHIFTS.filter(s=>counts[s]).map(s=>`<div class="row"><span>${s}</span><b>${counts[s]}</b></div>`).join("")
+    : `<p class="muted">Noch keine Einträge.</p>`;
+}
+
+$("btnClear").onclick = async () => {
+  const label = $("month").selectedOptions[0].textContent;
+  if(!confirm(`Alle Einträge für „${label}“${viewed.id!==me.id?" von "+fullName(viewed):""} löschen?`)) return;
+  const v = $("month").value, [y] = v.split("-");
+  const from = isYear(v) ? `${y}-01-01` : `${v}-01`, to = isYear(v) ? `${y}-12-31` : `${v}-31`;
+  for(const [k] of periodEntries()){ clearTimeout(pending.get(k)?.t); pending.delete(k); delete entries[k]; }
+  const {error} = await sb.from("entries").delete().eq("user_id", viewed.id).gte("day", from).lte("day", to);
+  setStatus(error ? deMsg(error) : "Gelöscht ✓", !!error); render();
+};
+
+/* =====================================================================
+   EINSTELLUNGEN
+   ===================================================================== */
+function localData(){ try{ const d = JSON.parse(localStorage.getItem(LOCAL_KEY)); return d && d.entries ? d : null; }catch(e){ return null; } }
+
+$("btnSettings").onclick = () => {
+  $("setTitle").textContent = "Einstellungen" + (viewed.id!==me.id ? ` – ${fullName(viewed)}` : "");
+  $("soll").value = S.soll; $("mailTo").value = S.mailTo || ""; $("mailCc").value = S.mailCc || "";
+  const g = $("settingsGrid"); g.querySelectorAll(".dyn").forEach(n=>n.remove());
+  for(const s of SHIFTS){
+    const c = cfgOf(S, s);
+    g.insertAdjacentHTML("beforeend",
+      `<div class="srow dyn"><span class="sname">${s}</span>` +
+      TIME_FIELDS.map(f=>`<label class="sl"><span>${TIME_LABELS[f]}</span><input type="time" data-s="${s}" data-k="${f}" value="${c[f]||""}"></label>`).join("") +
+      [["credit","Gutschrift"],["noOver","Keine Ü-Std."],["weRate","Wochenend-Satz"]].map(([k,l])=>
+        `<label class="sl chk"><input type="checkbox" data-s="${s}" data-k="${k}" ${c[k]?"checked":""}><span>${l}</span></label>`).join("") +
+      `</div>`);
+  }
+  const ld = viewed.id === me.id ? localData() : null;
+  $("localImport").hidden = !ld;
+  if(ld) $("localInfo").textContent = `In diesem Browser sind noch ${Object.keys(ld.entries).length} Tage aus der alten Version gespeichert. Mit einem Klick werden sie in dein Konto übernommen (inkl. Einstellungen und Unterschrift).`;
+  $("dlg").showModal();
+};
+$("dlgCancel").onclick = () => $("dlg").close();
+$("dlgSave").onclick = async () => {
+  const sh = {};
+  $("settingsGrid").querySelectorAll("[data-s]").forEach(el=>{
+    const s = el.dataset.s; sh[s] = sh[s] || {};
+    const v = el.type==="checkbox" ? el.checked : el.value;
+    if(v) sh[s][el.dataset.k] = v;
+  });
+  for(const s in sh) if(!Object.keys(sh[s]).length) delete sh[s];
+  S = Object.assign({}, S, {soll:Number($("soll").value)||0, mailTo:$("mailTo").value.trim(), mailCc:$("mailCc").value.trim(), shifts:sh});
+  $("dlg").close();
+  await saveProfile({settings:S}); render();
+};
+
+// Alte Browser-Daten ins Konto hochladen
+$("btnLocalImport").onclick = async () => {
+  const ld = localData(); if(!ld) return;
+  if(!confirm("Alte Daten hochladen? Gleiche Tage in deinem Konto werden überschrieben.")) return;
+  $("btnLocalImport").disabled = true; setStatus("Lädt hoch …");
+  const rows = Object.entries(ld.entries).filter(([,e])=>!isEmpty(e)).map(([day,e])=>toRow(me.id, day, e));
+  for(let i=0; i<rows.length; i+=500){
+    const {error} = await sb.from("entries").upsert(rows.slice(i,i+500));
+    if(error){ $("btnLocalImport").disabled = false; return setStatus("Fehler: " + deMsg(error), true); }
+  }
+  const old = ld.settings || {}, fields = {};
+  fields.settings = Object.assign({}, S, {soll: old.soll ?? S.soll, shifts: Object.assign({}, S.shifts, old.shifts || {}),
+    mailTo: old.mailTo || S.mailTo, mailCc: old.mailCc || S.mailCc, sigSize: ld.sigSize || S.sigSize});
+  if(ld.signature) fields.signature = ld.signature;
+  if(ld.vorname && !me.vorname) fields.vorname = ld.vorname;
+  if(ld.nachname && !me.nachname) fields.nachname = ld.nachname;
+  await saveProfile(fields);
+  try{ localStorage.setItem(LOCAL_KEY + "_hochgeladen", localStorage.getItem(LOCAL_KEY)); localStorage.removeItem(LOCAL_KEY); }catch(e){}
+  $("dlg").close(); setStatus(`${rows.length} Tage übernommen ✓`);
+  await selectPerson(me.id);
+};
+
+/* =====================================================================
+   UNTERSCHRIFT (Bild)
+   ===================================================================== */
+function showSignature(){
+  if(viewed.signature) $("sigImg").src = viewed.signature; else $("sigImg").removeAttribute("src");
+  $("sigEmpty").hidden = !!viewed.signature;
+}
+$("sigUpload").onclick = () => $("sigFile").click();
+$("sigFile").onchange = ev => {
+  const f = ev.target.files[0]; ev.target.value = ""; if(!f) return;
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = async () => {
+    const sc = Math.min(1, 600/img.width, 300/img.height), c = document.createElement("canvas");
+    c.width = Math.round(img.width*sc); c.height = Math.round(img.height*sc);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    S.sigSize = {w:c.width, h:c.height};
+    await saveProfile({signature: c.toDataURL("image/png"), settings: S}); showSignature();
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); alert("Das Bild konnte nicht gelesen werden."); };
+  img.src = url;
+};
+$("sigClear").onclick = async () => { await saveProfile({signature:null}); showSignature(); };
+
+/* =====================================================================
+   CHEF: TEAM-ÜBERSICHT UND KONTEN
+   ===================================================================== */
+$("btnTeam").onclick = async () => { await flushSaves(); await loadTeam(); await renderTeam(); $("teamDlg").showModal(); };
+
+async function renderTeam(){
+  const v = $("month").value, [y] = v.split("-");
+  const from = isYear(v) ? `${y}-01-01` : `${v}-01`, to = isYear(v) ? `${y}-12-31` : `${v}-31`;
+  $("teamSumTitle").textContent = "Übersicht " + $("month").selectedOptions[0].textContent;
+  const {data, error} = await sb.from("entries").select("*").gte("day", from).lte("day", to);
+  if(error){ $("teamSum").innerHTML = `<tr><td class="neg">${esc(deMsg(error))}</td></tr>`; return; }
+  const by = {};
+  for(const r of data) (by[r.user_id] = by[r.user_id] || []).push(r);
+  const rows = team.filter(p=>p.approved).map(p => {
+    const st = mergeSettings(p.settings); let h=0, o=0, url=0, kr=0, days=0;
+    for(const r of by[p.id]||[]){
+      const e = fromRow(r), ov = overOf(r.day, e, st);
+      h += hoursOf(e, st); if(ov!==null) o += ov; days++;
+      if(e.shift==="Urlaub") url++; if(e.shift==="Krank") kr++;
+    }
+    return `<tr><td><button class="namelink" data-open="${p.id}">${esc(fullName(p))}</button></td>
+      <td class="num">${days}</td><td class="num">${fmt(h)}</td>
+      <td class="num ${o>0?"pos":o<0?"neg":""}">${fmtSigned(o)}</td><td class="num">${url}</td><td class="num">${kr}</td></tr>`;
+  }).join("");
+  $("teamSum").innerHTML = `<tr><th>Name</th><th class="num">Tage</th><th class="num">Stunden</th><th class="num">Überstunden</th><th class="num">Urlaub</th><th class="num">Krank</th></tr>` + rows;
+
+  $("teamUsers").innerHTML = `<tr><th>Name</th><th>E-Mail</th><th>Status</th><th></th></tr>` + team.map(p => {
+    const self = p.id === me.id;
+    const badge = !p.approved ? `<span class="badge wait">wartet</span>` : p.role==="chef" ? `<span class="badge chef">Chef</span>` : `<span class="badge">Mitarbeiter</span>`;
+    const acts = self ? "" : [
+      !p.approved ? `<button class="primary" data-approve="${p.id}">Freigeben</button>` : "",
+      p.approved && p.role!=="chef" ? `<button data-role="${p.id}|chef">Zum Chef machen</button>` : "",
+      p.role==="chef" ? `<button data-role="${p.id}|worker">Chef-Rechte entfernen</button>` : "",
+      `<button class="danger" data-del="${p.id}">Entfernen</button>`].join("");
+    return `<tr><td>${esc(fullName(p))}${self?" (ich)":""}</td><td>${esc(p.email)}</td><td>${badge}</td><td><div class="acts">${acts}</div></td></tr>`;
+  }).join("");
+}
+
+$("teamDlg").addEventListener("click", async ev => {
+  const b = ev.target.closest("button"); if(!b) return;
+  if(b.dataset.open){ $("teamDlg").close(); $("person").value = b.dataset.open; return selectPerson(b.dataset.open); }
+  let q = null;
+  if(b.dataset.approve) q = sb.from("profiles").update({approved:true}).eq("id", b.dataset.approve);
+  if(b.dataset.role){ const [id, role] = b.dataset.role.split("|");
+    if(!confirm(role==="chef" ? "Diese Person bekommt Chef-Rechte (sieht und ändert alle Zeiten). Sicher?" : "Chef-Rechte entfernen?")) return;
+    q = sb.from("profiles").update({role}).eq("id", id); }
+  if(b.dataset.del){ const p = team.find(x=>x.id===b.dataset.del);
+    if(!confirm(`${fullName(p)} entfernen? Alle Arbeitszeiten dieser Person werden gelöscht.`)) return;
+    q = sb.from("profiles").delete().eq("id", b.dataset.del); }
+  if(!q) return;
+  b.disabled = true;
+  const {error} = await q;
+  if(error) alert(deMsg(error));
+  await loadTeam(); await renderTeam();
+});
+
+/* =====================================================================
+   EXCEL (ExcelJS) + Unterschrift „Bild in Zelle“ C40
+   ===================================================================== */
+function fillMonthSheet(ws, y, m, withSig){
+  ws.columns = [12,5,32,8,8,10,10,9,12,40].map(w=>({width:w}));
+  ws.addRow(["Vorname", viewed.vorname||""]);
+  ws.addRow(["Nachname", viewed.nachname||""]);
+  ws.addRow(["Monat", `${MONTHS[m-1]} ${y}`]);
+  ws.addRow([]);
+  const head = ws.addRow(XL_HEAD); head.font = {bold:true};
+  head.eachCell(c=>{ c.fill = {type:"pattern",pattern:"solid",fgColor:{argb:"FFE9EEFB"}}; });
+  [1,2,3].forEach(r=>ws.getCell(r,1).font={bold:true});
+  let sumH = 0, sumO = 0;
+  for(let d=1; d<=new Date(y,m,0).getDate(); d++){
+    const key = `${y}-${pad(m)}-${pad(d)}`, e = entries[key] || {};
+    const o = overOf(key, entries[key]), h = hoursOf(entries[key]);
+    sumH += h; if(o!==null) sumO += o;
+    const r = ws.addRow([`${pad(d)}.${pad(m)}.${y}`, DAYS[new Date(y,m-1,d).getDay()], e.shift||"",
+      e.start||"", e.end||"", e.pStart||"", e.pEnd||"", h ? +h.toFixed(2) : "", o===null ? "" : +o.toFixed(2), e.note||""]);
+    r.getCell(8).numFmt = r.getCell(9).numFmt = "0.00";
+  }
+  ws.addRow([]);
+  const sum = ws.addRow(["Summe","","","","","","", +sumH.toFixed(2), +sumO.toFixed(2), ""]);
+  sum.font = {bold:true}; sum.getCell(8).numFmt = sum.getCell(9).numFmt = "0.00";
+  if(withSig){ ws.getRow(40).height = 54; ws.getCell("C40").value = "#SIG#"; }
+  return {sumH, sumO};
+}
+
+function buildWorkbook(){
+  const v = $("month").value, wb = new ExcelJS.Workbook();
+  const ov = isYear(v) ? wb.addWorksheet("Übersicht") : null, rows = [];
+  for(const [y,m] of monthsOf(v)){
+    const ws = wb.addWorksheet(`${MONTHS[m-1]} ${y}`.slice(0,31));
+    const {sumH, sumO} = fillMonthSheet(ws, y, m, !!viewed.signature);
+    rows.push([`${MONTHS[m-1]} ${y}`, +sumH.toFixed(2), +sumO.toFixed(2)]);
+  }
+  if(ov){
+    ov.columns = [{width:18},{width:10},{width:12}];
+    ov.addRow(["Vorname", viewed.vorname||""]); ov.addRow(["Nachname", viewed.nachname||""]); ov.addRow([]);
+    ov.addRow(["Monat","Stunden","Überstunden"]).font = {bold:true};
+    rows.forEach(r=>ov.addRow(r));
+    const tot = rows.reduce((a,r)=>[a[0]+r[1], a[1]+r[2]],[0,0]);
+    ov.addRow([]); ov.addRow(["Gesamt", +tot[0].toFixed(2), +tot[1].toFixed(2)]).font = {bold:true};
+  }
+  // „Spesenkarte Anwar Abo Saad Oktober 2026.xlsx“ / „Spesenkarte Anwar Abo Saad 2026.xlsx“
+  const [yy, mm] = v.split("-");
+  const label = isYear(v) ? yy : `${MONTHS[Number(mm)-1]} ${yy}`;
+  const parts = ["Spesenkarte", viewed.vorname, viewed.nachname, label].map(x=>String(x||"").trim()).filter(Boolean);
+  return {wb, fileName: parts.join(" ").replace(/\s+/g," ") + ".xlsx", label};
+}
+
+/* Excel „Bild in Zelle“ (Place in Cell, Excel 365): Bild als Rich Value in C40 einbetten.
+   Ältere Excel-Versionen zeigen dort #WERT!. */
+async function placeImageInCell(buf, dataUrl){
+  const zip = await JSZip.loadAsync(buf);
+  const NS = "http://schemas.openxmlformats.org/package/2006/relationships";
+  zip.file("xl/media/signature_incell.png", dataUrl.split(",")[1], {base64:true});
+  zip.file("xl/metadata.xml",
+`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<metadata xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:xlrd="http://schemas.microsoft.com/office/spreadsheetml/2017/richdata"><metadataTypes count="1"><metadataType name="XLRICHVALUE" minSupportedVersion="120000" copy="1" pasteAll="1" pasteValues="1" merge="1" splitFirst="1" rowColShift="1" clearFormats="1" clearComments="1" assign="1" coerce="1"/></metadataTypes><futureMetadata name="XLRICHVALUE" count="1"><bk><extLst><ext uri="{3e2802c4-a4d2-4d8b-9148-e3be6c30e623}"><xlrd:rvb i="0"/></ext></extLst></bk></futureMetadata><valueMetadata count="1"><bk><rc t="1" v="0"/></bk></valueMetadata></metadata>`);
+  zip.file("xl/richData/rdrichvalue.xml",
+`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<rvData xmlns="http://schemas.microsoft.com/office/spreadsheetml/2017/richdata" count="1"><rv s="0"><v>0</v><v>5</v></rv></rvData>`);
+  zip.file("xl/richData/rdrichvaluestructure.xml",
+`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<rvStructures xmlns="http://schemas.microsoft.com/office/spreadsheetml/2017/richdata" count="1"><s t="_localImage"><k n="_rvRel:LocalImageIdentifier" t="i"/><k n="CalcOrigin" t="i"/></s></rvStructures>`);
+  zip.file("xl/richData/richValueRel.xml",
+`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<richValueRels xmlns="http://schemas.microsoft.com/office/spreadsheetml/2022/richvaluerel" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><rel r:id="rId1"/></richValueRels>`);
+  zip.file("xl/richData/_rels/richValueRel.xml.rels",
+`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="${NS}"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/signature_incell.png"/></Relationships>`);
+
+  const relsPath = "xl/_rels/workbook.xml.rels";
+  let rels = await zip.file(relsPath).async("string");
+  rels = rels.replace("</Relationships>",
+    `<Relationship Id="rIdSig1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sheetMetadata" Target="metadata.xml"/>` +
+    `<Relationship Id="rIdSig2" Type="http://schemas.microsoft.com/office/2022/10/relationships/richValueRel" Target="richData/richValueRel.xml"/>` +
+    `<Relationship Id="rIdSig3" Type="http://schemas.microsoft.com/office/2017/06/relationships/rdRichValue" Target="richData/rdrichvalue.xml"/>` +
+    `<Relationship Id="rIdSig4" Type="http://schemas.microsoft.com/office/2017/06/relationships/rdRichValueStructure" Target="richData/rdrichvaluestructure.xml"/></Relationships>`);
+  zip.file(relsPath, rels);
+
+  let ct = await zip.file("[Content_Types].xml").async("string");
+  if(!/Extension="png"/i.test(ct)) ct = ct.replace("<Default ", `<Default Extension="png" ContentType="image/png"/><Default `);
+  ct = ct.replace("</Types>",
+    `<Override PartName="/xl/metadata.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml"/>` +
+    `<Override PartName="/xl/richData/rdrichvalue.xml" ContentType="application/vnd.ms-excel.rdrichvalue+xml"/>` +
+    `<Override PartName="/xl/richData/rdrichvaluestructure.xml" ContentType="application/vnd.ms-excel.rdrichvaluestructure+xml"/>` +
+    `<Override PartName="/xl/richData/richValueRel.xml" ContentType="application/vnd.ms-excel.richvaluerel+xml"/></Types>`);
+  zip.file("[Content_Types].xml", ct);
+
+  // Zelle C40 in jedem Blatt: Platzhalter → Bild-Zelle
+  for(const path of Object.keys(zip.files).filter(f=>/^xl\/worksheets\/sheet\d+\.xml$/.test(f))){
+    let x = await zip.file(path).async("string");
+    x = x.replace(/<c r="C40"[^>]*?(\/>|>[\s\S]*?<\/c>)/, '<c r="C40" t="e" vm="1"><v>#VALUE!</v></c>');
+    zip.file(path, x);
+  }
+  return zip.generateAsync({type:"arraybuffer", compression:"DEFLATE"});
+}
+
+const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const excelMissing = () => (typeof ExcelJS === "undefined" || typeof JSZip === "undefined") && (alert("Excel-Bibliothek konnte nicht geladen werden (Internet nötig)."), true);
+async function buildFile(){
+  const {wb, fileName, label} = buildWorkbook();
+  let buf = await wb.xlsx.writeBuffer();
+  if(viewed.signature) buf = await placeImageInCell(buf, viewed.signature);
+  return {file: new File([buf], fileName, {type: XLSX_MIME}), fileName, label};
+}
+function saveFile(file){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ---------- Per E-Mail senden ---------- */
+$("btnMail").onclick = async () => {
+  if(excelMissing()) return;
+  await flushSaves();
+  const {file, fileName, label} = await buildFile();
+  const name = fullName(viewed);
+  const subject = `Spesenkarte ${name} ${label}`.replace(/\s+/g," ").trim();
+  const body = `Hallo,\n\nanbei meine Spesenkarte für ${label}.\n\nViele Grüße\n${name}`;
+  const touch = matchMedia("(pointer:coarse)").matches;
+  if(touch && navigator.canShare && navigator.canShare({files:[file]})){
+    const share = () => navigator.share({files:[file], title:subject, text:body});
+    try{ await share(); return; }
+    catch(e){
+      if(e.name === "AbortError") return;
+      if(e.name === "NotAllowedError"){ $("shareDlg").showModal(); $("shareGo").onclick = async () => { $("shareDlg").close(); try{ await share(); }catch(_){} }; return; }
+    }
+  }
+  saveFile(file);
+  const to = (S.mailTo || "").trim(), cc = (S.mailCc || "").trim();
+  const q = [cc && `cc=${encodeURIComponent(cc)}`, `subject=${encodeURIComponent(subject)}`,
+             `body=${encodeURIComponent(body + "\n\n(Datei im Download-Ordner: " + fileName + " – bitte anhängen)")}`].filter(Boolean).join("&");
+  setTimeout(() => { location.href = `mailto:${to}?${q}`; }, 400);
+};
+
+start();
+</script>
+</body>
+</html>
