@@ -108,9 +108,21 @@
   .depadd{display:flex;gap:8px;margin-top:10px}
   .depadd input{flex:1;min-width:0}
   .ttable select{min-height:32px;padding:3px 6px;max-width:200px}
+  body.boss main{grid-template-columns:minmax(0,1fr) 230px}
+  body.boss #tbl{min-width:1650px}
+  body.boss td.num{font-weight:500;font-size:13px;color:#374151}
+  body.boss td.b-over{font-weight:700;color:var(--ink)}
+  body.boss th.num{text-align:right;white-space:normal;min-width:62px;line-height:1.15}
+  body.boss td.c-shift{min-width:135px;width:1%} body.boss td.c-time{min-width:86px;width:1%} body.boss td.c-note{min-width:200px;width:auto}
+  body.boss td.c-time input{padding:4px 5px}
+  #tfoot td{font-weight:700;background:#fff7e6;border-top:2px solid var(--ink);position:sticky;bottom:0;white-space:nowrap}
   .chip{display:inline-flex;align-items:center;gap:4px;background:#fff3d6;border-radius:12px;padding:2px 4px 2px 9px;margin:2px 4px 2px 0;font-size:13px}
   .chip button{min-height:0;padding:0 6px;border:0;background:none;font-size:15px;line-height:1;color:var(--muted)}
-  .shgrid{display:grid;grid-template-columns:minmax(170px,1.5fr) repeat(4,minmax(100px,1fr)) minmax(170px,1.2fr) auto;gap:6px 8px;align-items:center}
+  .shgrid{display:grid;grid-template-columns:minmax(160px,1.5fr) repeat(4,minmax(95px,1fr)) minmax(150px,1.1fr) minmax(150px,1.1fr) minmax(90px,.7fr) auto;gap:6px 8px;align-items:center}
+  .rategrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 12px}
+  .rategrid label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+  .rategrid input{width:100%}
+  dialog#shiftDlg{max-width:1250px}
   .shgrid .gh{font-size:12px;color:var(--muted)}
   .shrow{display:contents}
   .shrow input,.shrow select{width:100%;min-width:0}
@@ -120,14 +132,13 @@
     .shrow{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
     .shrow > label{display:flex;flex-direction:column;gap:3px;min-width:0}
     .shrow .shl{display:block;font-size:12px;color:var(--muted)}
-    .shrow .sh-name,.shrow .sh-rule{grid-column:1 / -1}
+    .shrow .sh-name{grid-column:1 / -1}
     .shgrid .gh{display:none}
   }
 
   /* ---------- PDF / Drucken ---------- */
   #printView{display:none}
   @media print{
-    @page{size:A4 portrait;margin:10mm}
     body{background:#fff;font-size:10px}
     body > *:not(#printView){display:none!important}
     #printView{display:block;color:#000}
@@ -147,6 +158,30 @@
     .psig{margin-top:18px;width:240px}
     .psig img{max-height:60px;max-width:240px;display:block}
     .psig .pline{border-top:1px solid #000;margin-top:2px;padding-top:2px;font-size:9px}
+    /* Chef-/Admin-Format */
+    .bsheet{font-family:Calibri,"Segoe UI",Arial,sans-serif}
+    .bsheet table{border-collapse:collapse;width:100%}
+    .bsheet td,.bsheet th{border:1px solid #000;padding:1px 3px;font-size:7.6px;line-height:1.25}
+    .bhead td{font-size:9px}
+    .bhead .btitle{background:#cfe8f7;font-size:16px;text-align:center;padding:6px;width:28%}
+    .bhead .bmonth{font-size:24px;text-align:center;width:44%}
+    .bhead .bdep{font-size:16px;text-align:center;font-weight:700}
+    .bhead .lbl{width:6%}
+    .btable{border-top:0}
+    .btable th{background:#fff;font-weight:400;text-align:center;white-space:normal;vertical-align:middle}
+    .btable th.wsh{width:11%} .btable th.wnote{width:22%}
+    .btable td.c{text-align:center}
+    .btable tr.pwe td{background:#cfe8f7}
+    .btable td.bnote{background:#e11d24!important;color:#fff}
+    .btable tfoot td{border:0;background:#fff;font-weight:400;font-size:7.6px}
+    .btable tfoot td.box{border:1.5px solid #e11d24}
+    .btable tfoot td.r{text-align:right}
+    .bfoot{margin-top:2px}
+    .bfoot td{font-size:9px;height:20px}
+    .bfoot td.sig{height:46px;width:30%;text-align:center}
+    .bfoot td.sig img{max-height:44px;max-width:100%}
+    .bfoot td.lbl{width:12%}
+    .bsheet *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
 
   @media (max-width:1000px){ main{grid-template-columns:1fr} .wrap{max-height:none} }
@@ -275,11 +310,9 @@
   <section class="card">
     <div class="wrap">
       <table id="tbl">
-        <thead><tr>
-          <th>Datum</th><th>Tag</th><th>Schicht</th><th>Beginn</th><th>Ende</th>
-          <th>Pause von</th><th>Pause bis</th><th>Überstunden</th><th>Bemerkung</th>
-        </tr></thead>
+        <thead id="thead"></thead>
         <tbody id="tbody"></tbody>
+        <tfoot id="tfoot"></tfoot>
       </table>
     </div>
   </section>
@@ -368,6 +401,9 @@
 
 <dialog id="shiftDlg">
   <h2 id="shiftTitle">Schichten</h2>
+  <h3>Sätze &amp; Lohnarten (sehen nur Chefs und Admin)</h3>
+  <div class="rategrid" id="rateGrid"></div>
+  <h3>Schichten</h3>
   <p class="muted">Diese Schichten sehen alle Personen der Abteilung. Zeiten werden beim Auswählen automatisch eingetragen.</p>
   <div class="shgrid" id="shiftGrid"></div>
   <button id="shiftAdd" type="button" style="margin-top:10px">+ Schicht hinzufügen</button>
@@ -378,6 +414,7 @@
 </dialog>
 
 <div id="printView"></div>
+<style id="pageStyle"></style>
 
 <script>
 /* =====================================================================
@@ -391,15 +428,20 @@ const SUPABASE_ANON_KEY = "sb_publishable_vc-zRzrPtKE_PvZohrFp9Q_cwnl2a9d";
    rule: normal = Stunden − Soll | none = keine Überstunden | all = alles Überstunden
          absence = abwesend, zählt als Solltag (ohne Zeiten), keine Überstunden */
 const RULES = {normal:"Stunden − Soll", none:"Keine Überstunden", all:"Alles Überstunden", absence:"Abwesend (Solltag)"};
+/* kind = Zuschlag in der Chef-Ansicht, code = Lohnart */
+const KINDS = {"":"–", night:"Nachtzuschlag", late:"Spät-Zuschlag", weekend:"Wochenend-Dienst",
+               holiday:"Feiertag-Dienst", tripOver:"Reise mit Übernachtung", tripDay:"Reise ohne Übernachtung"};
+const DEFAULT_RATES = {night:40, sat:26.67, sun:15, holiday:0, tripOver:0, tripDay:0,
+                       codeOver:"5126", codeLate1:"5127", codeLate2:"5227"};
 const DEFAULT_SHIFTS = [
   {name:"Frühschicht",start:"06:00",end:"14:30",pStart:"10:00",pEnd:"10:30",rule:"normal"},
-  {name:"Spätschicht",start:"14:00",end:"22:30",pStart:"18:00",pEnd:"18:30",rule:"normal"},
-  {name:"Nachtschicht",start:"22:00",end:"06:30",pStart:"02:00",pEnd:"02:30",rule:"normal"},
-  {name:"Nachtschicht/Zusatz",rule:"all"},
-  {name:"Wochenende Dienst Kassel",rule:"none"},{name:"Wochenende Dienst Damme",rule:"none"},
+  {name:"Spätschicht",start:"14:00",end:"22:30",pStart:"18:00",pEnd:"18:30",rule:"normal",kind:"late",code:"5127 / 5227"},
+  {name:"Nachtschicht",start:"22:00",end:"06:30",pStart:"02:00",pEnd:"02:30",rule:"normal",kind:"night",code:"5201"},
+  {name:"Nachtschicht/Zusatz",rule:"all",kind:"night"},
+  {name:"Wochenende Dienst Kassel",rule:"none",kind:"weekend",code:"5122"},{name:"Wochenende Dienst Damme",rule:"none",kind:"weekend"},
   {name:"Telefonbereitschaft",rule:"none"},{name:"Urlaub",rule:"absence"},
-  {name:"Geschäftsreise mit Übernachtung",rule:"normal"},{name:"Geschäftsreise ohne Übernachtung",rule:"normal"},
-  {name:"Krank",rule:"absence"},{name:"Feiertag Dienst",rule:"none"},{name:"Training",rule:"normal"},
+  {name:"Geschäftsreise mit Übernachtung",rule:"normal",kind:"tripOver"},{name:"Geschäftsreise ohne Übernachtung",rule:"normal",kind:"tripDay"},
+  {name:"Krank",rule:"absence"},{name:"Feiertag Dienst",rule:"none",kind:"holiday"},{name:"Training",rule:"normal"},
   {name:"Feiertag",rule:"absence"},{name:"Ü-Abbau",rule:"normal"},{name:"zusätzliche Schicht",rule:"all"},
   {name:"Sonstiges",rule:"normal"}];
 let SH = DEFAULT_SHIFTS;   // Schichten der angezeigten Person
@@ -453,6 +495,14 @@ async function loadChefs(){
   const {data, error} = await sb.from("department_chefs").select("*");
   dchefs = error ? [] : data;
 }
+let rates = {};         // department_id → Sätze (nur Chef/Admin sichtbar)
+let K = {...DEFAULT_RATES};
+async function loadRates(){
+  if(!isBoss(me)) return;
+  const {data, error} = await sb.from("department_rates").select("*");
+  rates = {}; if(!error) for(const r of data) rates[r.department_id] = r.rates || {};
+}
+const ratesFor = p => Object.assign({}, DEFAULT_RATES, rates[p?.department_id] || {});
 const chefDeps = uid => dchefs.filter(c=>c.user_id===uid).map(c=>depName(c.department_id)).filter(Boolean);
 const shiftsFor = p => { const d = deps.find(x=>x.id===p?.department_id); return d && d.shifts && d.shifts.length ? d.shifts : DEFAULT_SHIFTS; };
 const defOf = name => SH.find(x=>x.name===name) || {name, rule:"normal"};
@@ -545,7 +595,8 @@ async function start(){
   showView("appView");
   await loadDeps();
   $("chefBar").hidden = !isBoss(me);
-  await loadChefs();
+  await loadChefs(); await loadRates();
+  document.body.classList.toggle("boss", isBoss(me));
   $("roleLabel").textContent = me.role === "admin" ? "Admin" : `Chef${chefDeps(me.id).length ? " · " + chefDeps(me.id).join(", ") : ""}`;
   $("btnMail").hidden = !isBoss(me);          // E-Mail nur für Chef/Admin
   $("mailFields").hidden = !isBoss(me);
@@ -574,7 +625,7 @@ async function selectPerson(id){
   viewed = id === me.id ? me : team.find(p=>p.id===id);
   if(!viewed) return;
   S = mergeSettings(viewed.settings);
-  SH = shiftsFor(viewed);
+  SH = shiftsFor(viewed); K = ratesFor(viewed);
   $("vorname").value = viewed.vorname || ""; $("nachname").value = viewed.nachname || "";
   showSignature();
   loadedFor = "";
@@ -657,6 +708,57 @@ function overOf(key, e, st=S){
   return hoursOf(e, st) - (Number(st.soll)||0);
 }
 
+/* ---------- Chef-Ansicht: Werte pro Tag ---------- */
+const toMin = t => { const [h,m] = t.split(":").map(Number); return h*60+m; };
+const ovl = (a1,a2,b1,b2) => Math.max(0, Math.min(a2,b2) - Math.max(a1,b1));
+function splitAt20(e){                       // gearbeitete Stunden vor / nach 20:00 (ohne Pause)
+  if(!e.start || !e.end) return [0,0];
+  const s = toMin(e.start); let en = toMin(e.end); if(en<=s) en += 1440;
+  let ps = null, pe = null;
+  if(e.pStart && e.pEnd){ ps = toMin(e.pStart); if(ps<s) ps += 1440; pe = ps + span(e.pStart, e.pEnd); }
+  const part = (w1,w2) => ovl(s,en,w1,w2) - (ps===null ? 0 : ovl(ps,pe,w1,w2));
+  return [part(-1440, 1200) / 60, part(1200, 2880) / 60];
+}
+function calcDay(key, e){
+  const out = {netto:0, over:null, night:0, lateA:0, lateB:0, sat:0, sun:0, hol:0, trip:0, code:""};
+  if(!e || isEmpty(e)) return out;
+  const def = e.shift ? defOf(e.shift) : {}, [y,m,d] = key.split("-").map(Number), wd = new Date(y,m-1,d).getDay();
+  out.netto = e.start && e.end ? hoursOf(e) : 0;
+  out.over = overOf(key, e);
+  out.code = def.code || "";
+  if(def.kind==="night")    out.night = Number(K.night)||0;
+  if(def.kind==="late")     [out.lateA, out.lateB] = splitAt20(e);
+  if(def.kind==="weekend"){ if(wd===0) out.sun = out.netto*(Number(K.sun)||0); else out.sat = out.netto*(Number(K.sat)||0); }
+  if(def.kind==="holiday")  out.hol = out.netto*(Number(K.holiday)||0);
+  if(def.kind==="tripOver") out.trip = Number(K.tripOver)||0;
+  if(def.kind==="tripDay")  out.trip = Number(K.tripDay)||0;
+  return out;
+}
+const dash = (v, f=fmt) => v ? f(v) : "–";
+const num2 = v => (Math.round(v*1000)/1000).toString().replace(".",",");     // 6,5 / 253,365
+const BOSS_COLS = [["netto","Netto AZ"],["over","Überstd."],["night","Nacht-zuschlag €"],["lateA","Spät bis 20:00"],
+  ["lateB","Spät ab 20:00"],["sat","Samstag-Dienst €"],["sun","Sonntag-Dienst €"],["hol","Feiertag-Dienst €"],["trip","Spesen €"],["code","Lohnart"]];
+function bossCells(c){
+  return BOSS_COLS.map(([k,l]) => {
+    const v = c[k];
+    const txt = k==="code" ? (v||"–") : k==="over" ? (v===null ? "–" : num2(v)) : k==="netto" ? num2(v) : v ? num2(v) : "–";
+    return `<td class="num b-${k}" data-l="${l}">${esc(txt)}</td>`;
+  }).join("");
+}
+function bossTotals(){
+  const t = {netto:0, over:0, night:0, lateA:0, lateB:0, sat:0, sun:0, hol:0, trip:0};
+  for(const [k,e] of periodEntries()){ const c = calcDay(k,e); for(const x in t) t[x] += (c[x]||0); }
+  return t;
+}
+function renderFoot(){
+  const f = $("tfoot"); if(!isBoss(me)){ f.innerHTML = ""; return; }
+  const t = bossTotals();
+  f.innerHTML = `<tr class="bsum"><td colspan="7">Summe</td>
+    <td class="num">${num2(t.netto)}</td><td class="num">${num2(t.over)} × ${esc(K.codeOver)}</td>
+    <td class="num">${num2(t.night)} €</td><td class="num">${num2(t.lateA)} × ${esc(K.codeLate1)}</td><td class="num">${num2(t.lateB)} × ${esc(K.codeLate2)}</td>
+    <td class="num">${num2(t.sat)} €</td><td class="num">${num2(t.sun)} €</td><td class="num">${num2(t.hol)} €</td><td class="num">${num2(t.trip)} €</td><td></td><td></td></tr>`;
+}
+
 /* =====================================================================
    TABELLE
    ===================================================================== */
@@ -690,12 +792,17 @@ function setOverCell(td, v){
 
 function render(){
   const tb = $("tbody"); tb.innerHTML = "";
+  const boss = isBoss(me);
+  $("thead").innerHTML = boss
+    ? `<tr><th>Datum</th><th>Tag</th><th>Schicht</th><th>Beginn</th><th>Ende</th><th>Pause von</th><th>Pause bis</th>${BOSS_COLS.map(([,l])=>`<th class="num">${l}</th>`).join("")}<th>Besonderheiten</th></tr>`
+    : `<tr><th>Datum</th><th>Tag</th><th>Schicht</th><th>Beginn</th><th>Ende</th><th>Pause von</th><th>Pause bis</th><th>Überstunden</th><th>Bemerkung</th></tr>`;
   const year = isYear($("month").value);
   const todayStr = new Date().toISOString().slice(0,10);
   for(const [y,m] of monthsOf($("month").value)){
     if(year){
       const h = document.createElement("tr"); h.className = "mhead"; h.dataset.month = `${y}-${pad(m)}`;
-      h.innerHTML = `<td colspan="7">${MONTHS[m-1]} ${y}</td><td class="num msum"></td><td></td>`;
+      h.innerHTML = boss ? `<td colspan="8">${MONTHS[m-1]} ${y}</td><td class="num msum"></td><td colspan="10"></td>`
+                         : `<td colspan="7">${MONTHS[m-1]} ${y}</td><td class="num msum"></td><td></td>`;
       tb.appendChild(h);
     }
     for(let d=1; d<=new Date(y,m,0).getDate(); d++){
@@ -706,9 +813,9 @@ function render(){
         <td class="c-date">${pad(d)}.${pad(m)}.${y}<span class="wd-m"> · ${DAYS[wd]}</span></td><td class="c-day">${DAYS[wd]}</td>
         <td class="c-shift" data-l="Schicht"><select data-f="shift"><option value=""></option>${[...SH.map(x=>x.name), ...(e.shift && !SH.some(x=>x.name===e.shift) ? [e.shift] : [])].map(n=>`<option${n===e.shift?" selected":""}>${esc(n)}</option>`).join("")}</select></td>
         ${TIME_FIELDS.map(f=>`<td class="c-time t-${f}" data-l="${TIME_LABELS[f]}"><input type="time" data-f="${f}" value="${e[f]||""}"></td>`).join("")}
-        <td class="num c-over ov" data-l="Überstunden"></td>
-        <td class="c-note" data-l="Bemerkung"><input data-f="note" value="${esc(e.note)}"></td>`;
-      setOverCell(tr.querySelector(".ov"), overOf(key, entries[key]));
+        ${boss ? bossCells(calcDay(key, entries[key])) : `<td class="num c-over ov" data-l="Überstunden"></td>`}
+        <td class="c-note" data-l="${boss ? "Besonderheiten" : "Bemerkung"}"><input data-f="note" value="${esc(e.note)}"></td>`;
+      if(!boss) setOverCell(tr.querySelector(".ov"), overOf(key, entries[key]));
       tr.addEventListener("input", ev => onEdit(key, tr, ev.target));
       tb.appendChild(tr);
     }
@@ -727,7 +834,11 @@ function onEdit(key, tr, el){
     }
   }
   if(isEmpty(e)) delete entries[key];
-  setOverCell(tr.querySelector(".ov"), overOf(key, entries[key]));
+  if(isBoss(me)){
+    const c = calcDay(key, entries[key]), tmp = document.createElement("tr");
+    tmp.innerHTML = bossCells(c);
+    tr.querySelectorAll("[class*=b-]").forEach((td,i) => td.replaceWith(tmp.children[0]));
+  } else setOverCell(tr.querySelector(".ov"), overOf(key, entries[key]));
   queueSave(key); summary();
 }
 
@@ -736,6 +847,7 @@ function periodEntries(src=entries){
   return Object.entries(src).filter(([k])=>k.startsWith(p)).sort();
 }
 function summary(){
+  renderFoot();
   const v = $("month").value;
   $("sumTitle").textContent = (isYear(v) ? `Übersicht ${v}` : "Monatsübersicht") + (viewed && viewed.id !== me.id ? ` – ${fullName(viewed)}` : "");
   let ist = 0, soll = 0, over = 0; const counts = {}, perMonth = {};
@@ -852,7 +964,7 @@ async function renderTeam(){
       const add = candidates.filter(p=>!chefIds.includes(p.id));
       const addSel = add.length ? `<select data-addchef="${d.id}"><option value="">+ Chef hinzufügen</option>${add.map(p=>`<option value="${p.id}">${esc(fullName(p))}</option>`).join("")}</select>` : "";
       return `<tr><td><b>${esc(d.name)}</b></td><td style="white-space:normal">${chips}${addSel}</td><td class="num">${members.length}</td>
-        <td><div class="acts"><button data-shifts="${d.id}">Schichten (${(d.shifts||[]).length || "Standard"})</button><button class="danger" data-depdel="${d.id}">Löschen</button></div></td></tr>`;
+        <td><div class="acts"><button data-shifts="${d.id}">Schichten &amp; Sätze</button><button class="danger" data-depdel="${d.id}">Löschen</button></div></td></tr>`;
     }).join("") : `<tr><td colspan="4" class="muted">Noch keine Abteilungen.</td></tr>`);
   }
   $("teamUsers").innerHTML = `<tr><th>Name</th><th>E-Mail</th><th>Abteilung</th><th>Status</th><th></th></tr>` + team.map(p => {
@@ -919,8 +1031,8 @@ $("teamDlg").addEventListener("change", async ev => {
   await afterTeamChange();
 });
 async function afterTeamChange(){
-  await loadTeam(); await loadDeps(); await loadChefs(); await renderTeam();
-  if(viewed){ SH = shiftsFor(viewed); render(); }
+  await loadTeam(); await loadDeps(); await loadChefs(); await loadRates(); await renderTeam();
+  if(viewed){ SH = shiftsFor(viewed); K = ratesFor(viewed); render(); }
 }
 $("depNew").addEventListener("keydown", ev => { if(ev.key === "Enter"){ ev.preventDefault(); $("depAdd").click(); } });
 
@@ -931,14 +1043,21 @@ function shiftRow(x={rule:"normal"}){
     <label class="sh-name"><span class="shl">Name</span><input data-k="name" value="${esc(x.name||"")}" placeholder="Name der Schicht"></label>
     ${TIME_FIELDS.map(f=>`<label><span class="shl">${TIME_LABELS[f]}</span><input type="time" data-k="${f}" value="${x[f]||""}"></label>`).join("")}
     <label class="sh-rule"><span class="shl">Überstunden</span><select data-k="rule">${Object.entries(RULES).map(([k,l])=>`<option value="${k}"${k===(x.rule||"normal")?" selected":""}>${l}</option>`).join("")}</select></label>
+    <label><span class="shl">Zuschlag</span><select data-k="kind">${Object.entries(KINDS).map(([k,l])=>`<option value="${k}"${k===(x.kind||"")?" selected":""}>${l}</option>`).join("")}</select></label>
+    <label><span class="shl">Lohnart</span><input data-k="code" value="${esc(x.code||"")}" placeholder="z. B. 5201"></label>
     <button type="button" class="danger" data-rmrow title="Schicht löschen">✕</button>
   </div>`;
 }
 function openShiftEditor(depId){
   editDep = deps.find(d=>d.id===depId); if(!editDep) return;
   const list = editDep.shifts && editDep.shifts.length ? editDep.shifts : DEFAULT_SHIFTS;
-  $("shiftTitle").textContent = `Schichten – ${editDep.name}`;
-  $("shiftGrid").innerHTML = `<b class="gh">Name</b><b class="gh">Beginn</b><b class="gh">Ende</b><b class="gh">Pause von</b><b class="gh">Pause bis</b><b class="gh">Überstunden</b><b class="gh"></b>` + list.map(shiftRow).join("");
+  $("shiftTitle").textContent = `Schichten & Sätze – ${editDep.name}`;
+  $("shiftGrid").innerHTML = `<b class="gh">Name</b><b class="gh">Beginn</b><b class="gh">Ende</b><b class="gh">Pause von</b><b class="gh">Pause bis</b><b class="gh">Überstunden</b><b class="gh">Zuschlag</b><b class="gh">Lohnart</b><b class="gh"></b>` + list.map(shiftRow).join("");
+  const r = ratesFor({department_id: depId});
+  const RATE_FIELDS = [["night","Nachtzuschlag (€ pro Nacht)"],["sat","Samstag-Dienst (€ pro Std.)"],["sun","Sonntag-Dienst (€ pro Std.)"],
+    ["holiday","Feiertag-Dienst (€ pro Std.)"],["tripOver","Reise mit Übernachtung (€ pro Tag)"],["tripDay","Reise ohne Übernachtung (€ pro Tag)"],
+    ["codeOver","Lohnart Überstunden"],["codeLate1","Lohnart Spät bis 20:00"],["codeLate2","Lohnart Spät ab 20:00"]];
+  $("rateGrid").innerHTML = RATE_FIELDS.map(([k,l]) => `<label>${l}<input data-r="${k}" ${k.startsWith("code") ? "" : `type="number" step="0.01" min="0" inputmode="decimal"`} value="${esc(r[k] ?? "")}"></label>`).join("");
   $("shiftDlg").showModal();
 }
 $("shiftAdd").onclick = () => { $("shiftGrid").insertAdjacentHTML("beforeend", shiftRow()); $("shiftGrid").querySelector(".shrow:last-child [data-k=name]").focus(); };
@@ -954,7 +1073,10 @@ $("shiftSave").onclick = async () => {
   }
   if(!list.length) return alert("Mindestens eine Schicht eintragen.");
   $("shiftSave").disabled = true;
-  const {error} = await sb.from("departments").update({shifts:list}).eq("id", editDep.id);
+  const rr = {};
+  $("rateGrid").querySelectorAll("[data-r]").forEach(el => { rr[el.dataset.r] = el.dataset.r.startsWith("code") ? el.value.trim() : (Number(el.value)||0); });
+  let {error} = await sb.from("departments").update({shifts:list}).eq("id", editDep.id);
+  if(!error) ({error} = await sb.from("department_rates").upsert({department_id: editDep.id, rates: rr}));
   $("shiftSave").disabled = false;
   if(error) return alert(deMsg(error));
   $("shiftDlg").close();
@@ -987,9 +1109,66 @@ function buildPrint(){
   }
   $("printView").innerHTML = html;
 }
+
+/* ---------- PDF für Chef/Admin: Spesenkarte im Firmenformat (A4 quer) ---------- */
+const DAYS_LONG = ["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
+function buildBossPrint(){
+  const v = $("month").value, dep = depName(viewed.department_id);
+  const today = new Date(), todayStr = `${pad(today.getDate())}.${pad(today.getMonth()+1)}.${today.getFullYear()}`;
+  const n = v => num2(v);
+  let html = "";
+  for(const [y,m] of monthsOf(v)){
+    const t = {netto:0, over:0, night:0, lateA:0, lateB:0, sat:0, sun:0, hol:0, trip:0};
+    let rows = "";
+    for(let d=1; d<=new Date(y,m,0).getDate(); d++){
+      const key = `${y}-${pad(m)}-${pad(d)}`, e = entries[key] || {}, wd = new Date(y,m-1,d).getDay();
+      const c = calcDay(key, entries[key]);
+      for(const x in t) t[x] += (c[x]||0);
+      const dsh = v => v ? n(v) : "-";
+      rows += `<tr class="${wd===0||wd===6?"pwe":""}"><td>${DAYS_LONG[wd]}</td><td>${pad(d)}.${pad(m)}.${y}</td><td class="c">${esc(e.shift||"")}</td>
+        <td class="c">${e.start||""}</td><td class="c">${e.end||""}</td><td class="c">${e.pStart||""}</td><td class="c">${e.pEnd||""}</td>
+        <td class="c">${n(c.netto)}</td><td class="c">${c.over===null ? 0 : n(c.over)}</td><td class="c">${dsh(c.night)}</td>
+        <td class="c">${dsh(c.lateA)}</td><td class="c">${dsh(c.lateB)}</td><td class="c">${dsh(c.sat)}</td><td class="c">${dsh(c.sun)}</td>
+        <td class="c">${dsh(c.hol)}</td><td class="c">${dsh(c.trip)}</td><td class="c">${esc(c.code||"-")}</td>
+        <td class="${e.note ? "bnote" : ""}">${esc(e.note||"")}</td></tr>`;
+    }
+    html += `<section class="psheet bsheet">
+      <table class="bhead">
+        <tr><td class="btitle" colspan="2">Spesenkarte</td><td class="bmonth" rowspan="3">${MONTHS[m-1]} ${y}</td><td class="bdep" rowspan="3">${esc(dep)}</td></tr>
+        <tr><td class="lbl">Name</td><td class="c">${esc(viewed.nachname||"")}</td></tr>
+        <tr><td class="lbl">Vorname</td><td class="c">${esc(viewed.vorname||"")}</td></tr>
+      </table>
+      <table class="ptable btable">
+        <thead>
+          <tr><th rowspan="2">Tag</th><th rowspan="2">Datum</th><th rowspan="2" class="wsh">Schicht</th><th colspan="2">Uhrzeit</th><th colspan="2">Pause</th>
+            <th rowspan="2">Netto AZ</th><th rowspan="2">Über&shy;stunden</th><th rowspan="2">Nacht&shy;zuschlag</th><th>Spät-Zuschlag bis</th><th>Spät-Zuschlag ab</th>
+            <th rowspan="2">Samstag Dienst</th><th rowspan="2">Sonntag Dienst</th><th rowspan="2">Feiertag-Dienst</th><th rowspan="2">Geschäfts&shy;reise Spesen</th>
+            <th rowspan="2">Lohnart</th><th rowspan="2" class="wnote">Besonderheiten</th></tr>
+          <tr><th>Anfang</th><th>Ende</th><th>Anfang</th><th>Ende</th><th>20:00</th><th>20:00</th></tr>
+        </thead>
+        <tbody>${rows}</tbody>
+        <tfoot>
+          <tr><td colspan="6"></td><td class="r">Summe:</td><td class="c">${n(t.netto)}</td><td class="c box">${n(t.over)} x ${esc(K.codeOver)}</td>
+            <td class="c box">${n(t.night)} €</td><td class="c box">${n(t.lateA)} x ${esc(K.codeLate1)}</td><td class="c box">${n(t.lateB)} x ${esc(K.codeLate2)}</td>
+            <td class="c box">${n(t.sat)}</td><td class="c box">${n(t.sun)}</td><td class="c box">${n(t.hol)}</td><td class="c box">${n(t.trip)} €</td><td colspan="2">Spesen</td></tr>
+          <tr><td colspan="7"></td><td colspan="2" class="r">Anzahl Überstunden + Lohnart:</td><td colspan="3" class="c box">${n(t.over)} St x ${esc(K.codeOver)}</td><td colspan="6"></td></tr>
+        </tfoot>
+      </table>
+      <table class="bfoot">
+        <tr><td class="lbl">Datum / Unterschrift:</td><td rowspan="2" class="sig">${viewed.signature ? `<img src="${viewed.signature}" alt="">` : ""}</td>
+            <td class="c">Datum:</td><td class="lbl">Bearbeitet von: <b>${esc(fullName(me))}</b></td></tr>
+        <tr><td class="c">${todayStr}</td><td class="c">${todayStr}</td><td class="sig">${me.signature ? `<img src="${me.signature}" alt="">` : ""}</td></tr>
+      </table>
+    </section>`;
+  }
+  $("printView").innerHTML = html;
+}
+
 $("btnPdf").onclick = async () => {
   await flushSaves();
-  buildPrint();
+  const boss = isBoss(me);
+  if(boss) buildBossPrint(); else buildPrint();
+  $("pageStyle").textContent = `@page{size:A4 ${boss ? "landscape" : "portrait"};margin:${boss ? 7 : 10}mm}`;
   const v = $("month").value, [yy, mm] = v.split("-");
   const label = isYear(v) ? yy : `${MONTHS[Number(mm)-1]} ${yy}`;
   const oldTitle = document.title;
