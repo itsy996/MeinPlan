@@ -860,7 +860,7 @@ async function renderTeam(){
     const badge = !p.approved ? `<span class="badge wait">wartet</span>`
       : p.role==="admin" ? `<span class="badge admin">Admin</span>`
       : p.role==="chef" ? `<span class="badge chef">Chef${chefDeps(p.id).length ? ": " + esc(chefDeps(p.id).join(", ")) : ""}</span>` : `<span class="badge">Mitarbeiter</span>`;
-    const dep = admin && p.role!=="admin"
+    const dep = admin                                   // Admin kann jedem (auch sich selbst) eine Abteilung geben
       ? `<select data-dep="${p.id}"><option value="">–</option>${deps.map(d=>`<option value="${d.id}"${d.id===p.department_id?" selected":""}>${esc(d.name)}</option>`).join("")}</select>`
       : esc(depName(p.department_id) || "–");
     const acts = (self || p.role==="admin") ? "" : [
