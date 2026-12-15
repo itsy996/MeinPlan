@@ -866,7 +866,7 @@ async function renderTeam(){
     const acts = (self || p.role==="admin") ? "" : [
       !p.approved ? `<button class="primary" data-approve="${p.id}">Freigeben</button>` : "",
       admin && p.role==="chef" ? `<button data-unchef="${p.id}">Chef-Rechte entfernen</button>` : "",
-      admin ? `<button class="danger" data-del="${p.id}">Entfernen</button>` : ""].join("");
+      (admin || p.role==="worker") ? `<button class="danger" data-del="${p.id}">Entfernen</button>` : ""].join("");   // Chef: nur Mitarbeiter
     return `<tr><td>${esc(fullName(p))}${self?" (ich)":""}</td><td>${esc(p.email)}</td><td>${dep}</td><td>${badge}</td><td><div class="acts">${acts}</div></td></tr>`;
   }).join("");
 }
