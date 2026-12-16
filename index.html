@@ -957,6 +957,7 @@ $("btnSettings").onclick = () => {
   $("setTitle").textContent = "Einstellungen" + (viewed.id!==me.id ? ` – ${fullName(viewed)}` : "");
   $("persNr").value = viewed.personal_nr || "";
   $("soll").value = S.soll; $("mailTo").value = S.mailTo || ""; $("mailCc").value = S.mailCc || "";
+  $("mailFields").hidden = !(isBoss(me) && viewed.id === me.id);   // E-Mail-Einstellungen nur die eigenen
   const own = S.shifts || {};
   $("settingsGrid").innerHTML = `<b class="gh">Schicht</b><b class="gh">Beginn</b><b class="gh">Ende</b><b class="gh">Pause von</b><b class="gh">Pause bis</b>` +
     SH.filter(x => x.rule !== "absence").map(x => {
@@ -1089,7 +1090,15 @@ $("btnTeam").onclick = async () => { await flushSaves(); await loadTeam(); await
 
 async function renderTeam(){
   const admin = isAdmin(me);
-  $("depAdmin").hidden = !admin;
+  const myDeps = admin ? [] : deps.filter(d => dchefs.some(c => c.department_id===d.id && c.user_id===me.id));
+  $("depAdmin").hidden = !admin && !myDeps.length;
+  $("depAdmin").querySelector(".depadd").hidden = !admin;
+  $("depAdmin").querySelector("h3").textContent = admin ? "Abteilungen" : "Meine Abteilungen";
+  if(!admin && myDeps.length){
+    $("depTable").innerHTML = `<tr><th>Abteilung</th><th class="num">Personen</th><th></th></tr>` + myDeps.map(d =>
+      `<tr><td><b>${esc(d.name)}</b></td><td class="num">${team.filter(p=>p.department_id===d.id).length}</td>
+       <td><div class="acts"><button data-shifts="${d.id}">Schichten</button></div></td></tr>`).join("");
+  }
   if(admin){
     await loadDeps(); await loadChefs();
     const candidates = team.filter(p=>p.approved && p.role!=="admin");
@@ -1193,7 +1202,9 @@ function openShiftEditor(depId){
   const RATE_FIELDS = [["night","Nachtzuschlag (€ pro Nacht)"],["sat","Samstag-Dienst (€ pro Std.)"],["sun","Sonntag-Dienst (€ pro Std.)"],
     ["holiday","Feiertag-Dienst (€ pro Std.)"],["tripOver","Reise mit Übernachtung (€ pro Tag)"],["tripDay","Reise ohne Übernachtung (€ pro Tag)"],
     ["codeOver","Lohnart Überstunden"],["codeLate1","Lohnart Spät bis 20:00"],["codeLate2","Lohnart Spät ab 20:00"]];
-  $("rateGrid").innerHTML = RATE_FIELDS.map(([k,l]) => `<label>${l}<input data-r="${k}" ${k.startsWith("code") ? "" : `type="number" step="0.01" min="0" inputmode="decimal"`} value="${esc(r[k] ?? "")}"></label>`).join("");
+  const adm = isAdmin(me);
+  $("rateGrid").innerHTML = RATE_FIELDS.map(([k,l]) => `<label>${l}<input data-r="${k}" ${adm ? "" : "disabled"} ${k.startsWith("code") ? "" : `type="number" step="0.01" min="0" inputmode="decimal"`} value="${esc(r[k] ?? "")}"></label>`).join("");
+  $("rateGrid").previousElementSibling.textContent = adm ? "Sätze & Lohnarten (sehen nur Chefs und Admin)" : "Sätze & Lohnarten (ändert nur der Admin)";
   $("shiftDlg").showModal();
 }
 $("shiftAdd").onclick = () => { $("shiftGrid").insertAdjacentHTML("beforeend", shiftRow()); $("shiftGrid").querySelector(".shrow:last-child [data-k=name]").focus(); };
@@ -1212,7 +1223,7 @@ $("shiftSave").onclick = async () => {
   const rr = {};
   $("rateGrid").querySelectorAll("[data-r]").forEach(el => { rr[el.dataset.r] = el.dataset.r.startsWith("code") ? el.value.trim() : (Number(el.value)||0); });
   let {error} = await sb.from("departments").update({shifts:list}).eq("id", editDep.id);
-  if(!error) ({error} = await sb.from("department_rates").upsert({department_id: editDep.id, rates: rr}));
+  if(!error && isAdmin(me)) ({error} = await sb.from("department_rates").upsert({department_id: editDep.id, rates: rr}));
   $("shiftSave").disabled = false;
   if(error) return alert(deMsg(error));
   $("shiftDlg").close();
@@ -1598,7 +1609,9 @@ $("btnMail").onclick = async () => {
     }
   }
   saveFile(file);
-  const to = (S.mailTo || "").trim(), cc = (S.mailCc || "").trim();
+  const mine = mergeSettings(me.settings);            // Empfänger/CC aus den Einstellungen des Absenders
+  const to = (mine.mailTo || "").trim();
+  const cc = [...new Set([who.id !== me.id ? who.email : "", mine.mailCc].map(x => (x||"").trim()).filter(Boolean))].join(",");
   const q = [cc && `cc=${encodeURIComponent(cc)}`, `subject=${encodeURIComponent(subject)}`,
              `body=${encodeURIComponent(body + "\n\n(Datei im Download-Ordner: " + fileName + " – bitte anhängen)")}`].filter(Boolean).join("&");
   setTimeout(() => { location.href = `mailto:${to}?${q}`; }, 400);
