@@ -118,7 +118,7 @@
   #tfoot td{font-weight:700;background:#fff7e6;border-top:2px solid var(--ink);position:sticky;bottom:0;white-space:nowrap}
   .chip{display:inline-flex;align-items:center;gap:4px;background:#fff3d6;border-radius:12px;padding:2px 4px 2px 9px;margin:2px 4px 2px 0;font-size:13px}
   .chip button{min-height:0;padding:0 6px;border:0;background:none;font-size:15px;line-height:1;color:var(--muted)}
-  .shgrid{display:grid;grid-template-columns:minmax(160px,1.5fr) repeat(4,minmax(95px,1fr)) minmax(150px,1.1fr) minmax(150px,1.1fr) minmax(90px,.7fr) auto;gap:6px 8px;align-items:center}
+  .shgrid{display:grid;grid-template-columns:minmax(200px,1.6fr) minmax(170px,1.1fr) minmax(170px,1.1fr) minmax(110px,.7fr) auto;gap:6px 8px;align-items:center}
   .rategrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 12px}
   .rategrid label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
   .rategrid input{width:100%}
@@ -375,6 +375,9 @@
     <input id="mailCc" type="email" inputmode="email" placeholder="deine@email.de" style="width:320px;max-width:100%">
   </label>
   </div>
+  <h3>Meine Schicht-Zeiten</h3>
+  <p class="muted">Werden beim Auswählen der Schicht automatisch eingetragen. Leer lassen = nichts eintragen.</p>
+  <div class="grid" id="settingsGrid"></div>
   <div id="localImport" hidden>
     <h3>Alte Daten übernehmen</h3>
     <p class="muted" id="localInfo"></p>
@@ -404,7 +407,7 @@
   <h3>Sätze &amp; Lohnarten (sehen nur Chefs und Admin)</h3>
   <div class="rategrid" id="rateGrid"></div>
   <h3>Schichten</h3>
-  <p class="muted">Diese Schichten sehen alle Personen der Abteilung. Zeiten werden beim Auswählen automatisch eingetragen.</p>
+  <p class="muted">Diese Schichten sehen alle Personen der Abteilung. Die Uhrzeiten legt jede Person selbst in ihren Einstellungen fest.</p>
   <div class="shgrid" id="shiftGrid"></div>
   <button id="shiftAdd" type="button" style="margin-top:10px">+ Schicht hinzufügen</button>
   <div class="actions">
@@ -828,8 +831,8 @@ function onEdit(key, tr, el){
   const e = entries[key] || (entries[key] = {});
   e[f] = el.value;
   if(f==="shift"){
-    const c = defOf(el.value);
-    if(c.start || c.end || c.rule==="absence"){
+    const c = (S.shifts || {})[el.value] || {}, rule = defOf(el.value).rule;
+    if(c.start || c.end || rule==="absence"){
       for(const t of TIME_FIELDS){ e[t] = c[t]||""; tr.querySelector(`[data-f=${t}]`).value = e[t]; }
     }
   }
@@ -888,6 +891,13 @@ function localData(){ try{ const d = JSON.parse(localStorage.getItem(LOCAL_KEY))
 $("btnSettings").onclick = () => {
   $("setTitle").textContent = "Einstellungen" + (viewed.id!==me.id ? ` – ${fullName(viewed)}` : "");
   $("soll").value = S.soll; $("mailTo").value = S.mailTo || ""; $("mailCc").value = S.mailCc || "";
+  const own = S.shifts || {};
+  $("settingsGrid").innerHTML = `<b class="gh">Schicht</b><b class="gh">Beginn</b><b class="gh">Ende</b><b class="gh">Pause von</b><b class="gh">Pause bis</b>` +
+    SH.filter(x => x.rule !== "absence").map(x => {
+      const c = own[x.name] || {};
+      return `<div class="srow"><span class="sname">${esc(x.name)}</span>` +
+        TIME_FIELDS.map(f=>`<label class="sl"><span>${TIME_LABELS[f]}</span><input type="time" data-s="${esc(x.name)}" data-k="${f}" value="${c[f]||""}"></label>`).join("") +
+        `</div>`; }).join("");
   const ld = viewed.id === me.id ? localData() : null;
   $("localImport").hidden = !ld;
   if(ld) $("localInfo").textContent = `In diesem Browser sind noch ${Object.keys(ld.entries).length} Tage aus der alten Version gespeichert. Mit einem Klick werden sie in dein Konto übernommen (inkl. Einstellungen und Unterschrift).`;
@@ -895,7 +905,13 @@ $("btnSettings").onclick = () => {
 };
 $("dlgCancel").onclick = () => $("dlg").close();
 $("dlgSave").onclick = async () => {
-  S = Object.assign({}, S, {soll:Number($("soll").value)||0, mailTo:$("mailTo").value.trim(), mailCc:$("mailCc").value.trim()});
+  const sh = Object.assign({}, S.shifts || {});
+  $("settingsGrid").querySelectorAll("[data-s]").forEach(el => {
+    const n = el.dataset.s; sh[n] = Object.assign({}, sh[n] || {});
+    if(el.value) sh[n][el.dataset.k] = el.value; else delete sh[n][el.dataset.k];
+  });
+  for(const n in sh) if(!Object.keys(sh[n]).length) delete sh[n];
+  S = Object.assign({}, S, {soll:Number($("soll").value)||0, mailTo:$("mailTo").value.trim(), mailCc:$("mailCc").value.trim(), shifts:sh});
   $("dlg").close();
   await saveProfile({settings:S}); render();
 };
@@ -1041,7 +1057,6 @@ let editDep = null;
 function shiftRow(x={rule:"normal"}){
   return `<div class="shrow">
     <label class="sh-name"><span class="shl">Name</span><input data-k="name" value="${esc(x.name||"")}" placeholder="Name der Schicht"></label>
-    ${TIME_FIELDS.map(f=>`<label><span class="shl">${TIME_LABELS[f]}</span><input type="time" data-k="${f}" value="${x[f]||""}"></label>`).join("")}
     <label class="sh-rule"><span class="shl">Überstunden</span><select data-k="rule">${Object.entries(RULES).map(([k,l])=>`<option value="${k}"${k===(x.rule||"normal")?" selected":""}>${l}</option>`).join("")}</select></label>
     <label><span class="shl">Zuschlag</span><select data-k="kind">${Object.entries(KINDS).map(([k,l])=>`<option value="${k}"${k===(x.kind||"")?" selected":""}>${l}</option>`).join("")}</select></label>
     <label><span class="shl">Lohnart</span><input data-k="code" value="${esc(x.code||"")}" placeholder="z. B. 5201"></label>
@@ -1052,7 +1067,7 @@ function openShiftEditor(depId){
   editDep = deps.find(d=>d.id===depId); if(!editDep) return;
   const list = editDep.shifts && editDep.shifts.length ? editDep.shifts : DEFAULT_SHIFTS;
   $("shiftTitle").textContent = `Schichten & Sätze – ${editDep.name}`;
-  $("shiftGrid").innerHTML = `<b class="gh">Name</b><b class="gh">Beginn</b><b class="gh">Ende</b><b class="gh">Pause von</b><b class="gh">Pause bis</b><b class="gh">Überstunden</b><b class="gh">Zuschlag</b><b class="gh">Lohnart</b><b class="gh"></b>` + list.map(shiftRow).join("");
+  $("shiftGrid").innerHTML = `<b class="gh">Name</b><b class="gh">Überstunden</b><b class="gh">Zuschlag</b><b class="gh">Lohnart</b><b class="gh"></b>` + list.map(shiftRow).join("");
   const r = ratesFor({department_id: depId});
   const RATE_FIELDS = [["night","Nachtzuschlag (€ pro Nacht)"],["sat","Samstag-Dienst (€ pro Std.)"],["sun","Sonntag-Dienst (€ pro Std.)"],
     ["holiday","Feiertag-Dienst (€ pro Std.)"],["tripOver","Reise mit Übernachtung (€ pro Tag)"],["tripDay","Reise ohne Übernachtung (€ pro Tag)"],
