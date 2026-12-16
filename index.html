@@ -43,7 +43,14 @@
   .link{background:none;border:0;color:var(--accent);padding:0;min-height:0;margin-top:12px;font-size:13px;text-decoration:underline}
 
   /* ---------- Kopf ---------- */
-  header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;position:sticky;top:0;z-index:5}
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:10px 20px 12px;position:sticky;top:0;z-index:5}
+  .hme{text-align:center;font-size:19px;font-weight:700;margin-bottom:8px;display:flex;justify-content:center;align-items:center;gap:8px}
+  .hrow{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+  .htools{display:flex;gap:8px;align-items:center}
+  .htools select{min-width:170px}
+  .ibtn{width:42px;height:42px;min-height:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;color:#374151}
+  .ibtn svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .ibtn:hover{color:var(--accent);background:#f3f6fd}
   header h1{font-size:18px;margin:0 10px 0 0}
   label.inline{display:flex;gap:6px;align-items:center;color:var(--muted)}
   header input{width:150px}
@@ -52,7 +59,7 @@
   .status{font-size:12px;color:var(--muted);min-width:90px;text-align:right}
   .status.err{color:var(--neg)}
   .short{display:none}
-  .chefbar{width:100%;display:flex;gap:10px;align-items:center;background:#fff7e6;border:1px solid #f3d9a4;border-radius:8px;padding:6px 10px}
+  .chefbar{display:flex;gap:10px;align-items:center;background:#fff7e6;border:1px solid #f3d9a4;border-radius:8px;padding:6px 10px}
   .chefbar select{min-width:220px}
 
   main{margin:16px 0;padding:0 16px;display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px}
@@ -204,23 +211,25 @@
     .psig .pline{border-top:1px solid #000;margin-top:2px;padding-top:2px;font-size:9px}
   }
 
-  @media (max-width:1000px){ main{grid-template-columns:1fr} .wrap{max-height:none} }
+  @media (max-width:1000px){ main, body.boss main{grid-template-columns:1fr} .wrap{max-height:none} }
 
   /* ---------- Handy ---------- */
   @media (max-width:700px){
     body{font-size:16px}
     input,select,button{font-size:16px}
     input[type=time]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;text-align:left;line-height:24px}
-    header{padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top));
-      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
-    header h1,header .spacer,header .lt{display:none}
-    header label.l-month,.hbtns,.chefbar,.status{grid-column:1 / -1}
-    header input,header select,label.inline{width:100%;min-width:0}
-    header input,header select{min-height:40px;padding:6px 8px}
-    label.inline{display:block}
-    .hbtns{flex-wrap:wrap}
-    .hbtns button{flex:1 1 30%;min-height:38px;padding:6px 2px;font-size:13px;white-space:nowrap}
-    .long{display:none} .short{display:inline}
+    header{padding:8px 10px 10px;padding-top:calc(8px + env(safe-area-inset-top));box-shadow:0 2px 8px rgba(0,0,0,.06)}
+    .hme{font-size:17px;margin-bottom:6px}
+    .hrow{gap:6px}
+    header .spacer{display:none}
+    .chefbar,.htools,.status{width:100%}
+    .htools select{flex:1;min-width:0;min-height:40px}
+    .hbtns{flex-wrap:nowrap;gap:6px}
+    .ibtn{width:38px;height:40px;min-height:40px;flex:none}
+    .ibtn svg{width:19px;height:19px}
+    .htools{gap:6px}
+    #roleLabel{display:none}
+    body.boss #tbl{min-width:0}
     .status{text-align:left;min-height:0}
     .status:empty{display:none}
     .chefbar{flex-wrap:wrap;padding:6px}
@@ -307,23 +316,25 @@
 <!-- ===================== App ===================== -->
 <div id="appView" hidden>
 <header>
-  <h1>Arbeitszeiterfassung</h1>
-  <div class="chefbar" id="chefBar" hidden>
-    <b id="roleLabel">Chef</b>
-    <select id="person" aria-label="Mitarbeiter"></select>
-    <button id="btnTeam" type="button">👥 Team</button>
-  </div>
-  <label class="inline l-vor"><span class="lt">Vorname</span> <input id="vorname" autocomplete="given-name" placeholder="Vorname"></label>
-  <label class="inline l-nach"><span class="lt">Nachname</span> <input id="nachname" autocomplete="family-name" placeholder="Nachname"></label>
-  <label class="inline l-month"><span class="lt">Zeitraum</span> <select id="month"></select></label>
-  <span class="spacer"></span>
-  <span class="status" id="status"></span>
-  <div class="hbtns">
-    <button id="btnStatus" hidden><span class="long">✓ Kontrolle</span><span class="short">✓ Kontrolle</span></button>
-    <button id="btnSettings"><span class="long">Einstellungen</span><span class="short">⚙ Einstellungen</span></button>
-    <button id="btnPdf" class="primary"><span class="long">⤓ Als PDF speichern</span><span class="short">⤓ PDF</span></button>
-    <button id="btnMail" hidden><span class="long">✉ Per E-Mail senden</span><span class="short">✉ E-Mail</span></button>
-    <button id="btnLogout" title="Abmelden"><span class="long">Abmelden</span><span class="short">Abmelden</span></button>
+  <div class="hme"><span id="meName"></span><span class="badge" id="meRole" hidden></span></div>
+  <div class="hrow">
+    <div class="chefbar" id="chefBar" hidden>
+      <b id="roleLabel">Chef</b>
+      <select id="person" aria-label="Mitarbeiter"></select>
+      <button id="btnTeam" type="button" class="ibtn" title="Team" aria-label="Team"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></button>
+    </div>
+    <span class="spacer"></span>
+    <span class="status" id="status"></span>
+    <div class="htools">
+      <select id="month" aria-label="Monat"></select>
+      <div class="hbtns">
+        <button id="btnStatus" class="ibtn" hidden title="Kontrolle" aria-label="Kontrolle"><svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></button>
+        <button id="btnSettings" class="ibtn" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+        <button id="btnPdf" class="ibtn" title="Als PDF speichern" aria-label="Als PDF speichern"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 12v6M9 15l3 3 3-3"/></svg></button>
+        <button id="btnMail" class="ibtn" hidden title="Per E-Mail senden" aria-label="Per E-Mail senden"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/></svg></button>
+        <button id="btnLogout" class="ibtn" title="Abmelden" aria-label="Abmelden"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg></button>
+      </div>
+    </div>
   </div>
 </header>
 
@@ -405,6 +416,10 @@
 
 <dialog id="dlg">
   <h2 id="setTitle">Einstellungen</h2>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+    <label class="inline" style="flex-wrap:wrap">Vorname <input id="vorname" autocomplete="given-name" style="width:180px"></label>
+    <label class="inline" style="flex-wrap:wrap">Nachname <input id="nachname" autocomplete="family-name" style="width:180px"></label>
+  </div>
   <label class="inline" style="margin-bottom:12px">Personalnummer
     <input id="persNr" inputmode="numeric" autocomplete="off" style="width:160px">
   </label>
@@ -533,6 +548,12 @@ const fmtSigned = h => (h>0?"+":"") + fmt(h);
 const esc = s => String(s??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
 const isYear = v => !v.includes("-");
 const isWorkday = key => { const [y,m,d]=key.split("-").map(Number); const w=new Date(y,m-1,d).getDay(); return w>0&&w<6; };
+function showMe(){
+  $("meName").textContent = fullName(me);
+  const r = me.role === "admin" ? "Admin" : me.role === "chef" ? "Chef" : "";
+  $("meRole").textContent = r; $("meRole").hidden = !r;
+  $("meRole").className = "badge " + (me.role === "admin" ? "admin" : "chef");
+}
 const isBoss = p => !!p && p.approved && (p.role === "chef" || p.role === "admin");
 const isAdmin = p => !!p && p.approved && p.role === "admin";
 const fullName = p => [p?.vorname, p?.nachname].filter(Boolean).join(" ") || p?.email || "?";
@@ -661,6 +682,7 @@ async function start(){
   if(!me.approved){ showView("waitView"); return; }
   showView("appView");
   await loadDeps();
+  showMe();
   $("chefBar").hidden = !isBoss(me);
   await loadChefs(); await loadRates();
   document.body.classList.toggle("boss", isBoss(me));
@@ -750,11 +772,6 @@ async function saveProfile(fields){
   if(!error && isBoss(me)) loadTeam();
 }
 let nameTimer;
-for(const f of ["vorname","nachname"]) $(f).oninput = () => {
-  viewed[f] = $(f).value;
-  clearTimeout(nameTimer);
-  nameTimer = setTimeout(()=>saveProfile({vorname:$("vorname").value.trim(), nachname:$("nachname").value.trim()}), 800);
-};
 
 /* =====================================================================
    BERECHNUNG
@@ -956,6 +973,7 @@ function localData(){ try{ const d = JSON.parse(localStorage.getItem(LOCAL_KEY))
 $("btnSettings").onclick = () => {
   $("setTitle").textContent = "Einstellungen" + (viewed.id!==me.id ? ` – ${fullName(viewed)}` : "");
   $("persNr").value = viewed.personal_nr || "";
+  $("vorname").value = viewed.vorname || ""; $("nachname").value = viewed.nachname || "";
   $("soll").value = S.soll; $("mailTo").value = S.mailTo || ""; $("mailCc").value = S.mailCc || "";
   $("mailFields").hidden = !(isBoss(me) && viewed.id === me.id);   // E-Mail-Einstellungen nur die eigenen
   const own = S.shifts || {};
@@ -980,7 +998,9 @@ $("dlgSave").onclick = async () => {
   for(const n in sh) if(!Object.keys(sh[n]).length) delete sh[n];
   S = Object.assign({}, S, {soll:Number($("soll").value)||0, mailTo:$("mailTo").value.trim(), mailCc:$("mailCc").value.trim(), shifts:sh});
   $("dlg").close();
-  await saveProfile({settings:S, personal_nr: $("persNr").value.trim()}); render();
+  await saveProfile({settings:S, personal_nr: $("persNr").value.trim(),
+                     vorname: $("vorname").value.trim(), nachname: $("nachname").value.trim()});
+  showMe(); render();
 };
 
 // Alte Browser-Daten ins Konto hochladen
