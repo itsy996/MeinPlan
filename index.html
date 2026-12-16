@@ -69,7 +69,8 @@
 
   /* Infos oben als Kartenreihe, Tabelle darunter in voller Breite */
   main{margin:14px 0;padding:0 16px;display:flex;flex-direction:column;gap:14px}
-  main > aside{order:-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;align-items:stretch}
+  main > aside{order:-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;align-items:stretch}
+  #counts{font-size:12px} #counts .row{padding:0}
   main > aside > .card{margin:0}
   main > aside > .card[hidden]{display:none}
   #counts{columns:2;column-gap:18px}
@@ -92,22 +93,26 @@
   .wd-m{display:none}
   .wrap{overflow:auto;max-height:calc(100vh - 150px)}
 
-  aside .card{padding:12px 14px}
-  aside h2{font-size:14px;margin:0 0 10px}
+  aside .card{padding:8px 12px}
+  aside .row{padding:1px 0;font-size:13px}
+  .ibtn.del{background:var(--red);border-color:var(--red);color:#fff}
+  .ibtn.del:hover{background:#b80f1a;border-color:#b80f1a;color:#fff}
+  aside h2{font-size:13px;margin:0 0 6px}
   .row{display:flex;justify-content:space-between;padding:3px 0}
   .row b{font-variant-numeric:tabular-nums}
-  .big{font-size:22px}
-  #sigBox{display:flex;align-items:center;justify-content:center;min-height:72px;border:1px dashed #c4cad4;border-radius:8px;background:#fff;padding:8px}
+  .big{font-size:20px;line-height:1.1}
+  #sigBox{display:flex;align-items:center;justify-content:center;height:48px;min-height:0;border:1px dashed #c4cad4;border-radius:8px;background:#fff;padding:8px}
   #sigImg{display:none;max-width:100%;max-height:70px}
   #sigImg[src]{display:block}
-  .codebox{display:flex;align-items:center;justify-content:center;border:1px dashed #c4cad4;border-radius:8px;background:#fff;padding:6px;aspect-ratio:50.25/16.43}
+  .codebox{display:flex;align-items:center;justify-content:center;border:1px dashed #c4cad4;border-radius:8px;background:#fff;padding:3px;height:48px}
+  #codeImg{height:100%!important;width:auto!important;max-width:100%}
   #codeImg{display:none;width:100%;height:100%;object-fit:contain}
   #codeImg[src]{display:block}
-  .sigbox2{display:flex;align-items:center;justify-content:center;min-height:72px;border:1px dashed #c4cad4;border-radius:8px;background:#fff;padding:8px}
-  #mySigImg{display:none;max-width:100%;max-height:70px}
+  .sigbox2{display:flex;align-items:center;justify-content:center;height:48px;min-height:0;border:1px dashed #c4cad4;border-radius:8px;background:#fff;padding:8px}
+  #mySigImg{display:none;max-width:100%;max-height:42px}
   #mySigImg[src]{display:block}
-  .sigbar{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px}
-  .sigbar button{min-height:32px;padding:4px 10px}
+  .sigbar{display:flex;justify-content:flex-start;align-items:center;margin-top:6px;gap:6px}
+  .sigbar button{min-height:26px;padding:2px 9px;font-size:12px}
 
   /* ---------- Dialoge ---------- */
   dialog{border:1px solid var(--line);border-radius:10px;padding:18px;max-width:960px;width:96%;max-height:92vh;overflow:auto}
@@ -344,6 +349,7 @@
         <button id="btnSettings" class="ibtn" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
         <button id="btnPdf" class="ibtn" title="Als PDF speichern" aria-label="Als PDF speichern"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 12v6M9 15l3 3 3-3"/></svg></button>
         <button id="btnMail" class="ibtn" hidden title="Per E-Mail senden" aria-label="Per E-Mail senden"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/></svg></button>
+        <button id="btnClear" class="ibtn del" title="Zeitraum leeren" aria-label="Zeitraum leeren"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>
         <button id="btnLogout" class="ibtn" title="Abmelden" aria-label="Abmelden"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg></button>
       </div>
     </div>
@@ -379,7 +385,6 @@
         <button id="codeUpload" type="button" class="primary">Bild hochladen</button>
         <button id="codeClear" type="button">Löschen</button>
       </div>
-      <p class="muted">Wird auf 50,25 × 16,43 mm gebracht (wie in Excel).</p>
       <input type="file" id="codeFile" accept="image/*" hidden>
     </div>
     <div class="card" id="sigCard">
@@ -389,7 +394,6 @@
         <button id="sigUpload" type="button" class="primary">Bild hochladen</button>
         <button id="sigClear" type="button">Löschen</button>
       </div>
-      <p class="muted">PNG oder JPG – wird in Excel in Zelle C40 eingefügt.</p>
       <input type="file" id="sigFile" accept="image/*" hidden>
     </div>
     <div class="card" id="mySigCard" hidden>
@@ -399,12 +403,7 @@
         <button id="mySigUpload" type="button" class="primary">Bild hochladen</button>
         <button id="mySigClear" type="button">Löschen</button>
       </div>
-      <p class="muted">Erscheint im PDF bei „Bearbeitet von“.</p>
       <input type="file" id="mySigFile" accept="image/*" hidden>
-    </div>
-    <div class="card">
-      <button id="btnClear" style="width:100%">Zeitraum leeren</button>
-      <p class="muted">Gespeichert in der Datenbank – auf allen Geräten gleich.</p>
     </div>
   </aside>
 </main>
