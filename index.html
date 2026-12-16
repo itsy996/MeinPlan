@@ -81,6 +81,8 @@
   main > aside > .card{margin:0}
   main > aside > .card[hidden]{display:none}
   #counts{columns:2;column-gap:18px}
+  #counts.leer{columns:auto}
+  #counts .row{break-inside:avoid}
   #counts .row{break-inside:avoid}
 
   /* ---------- Tabelle ---------- */
@@ -999,6 +1001,7 @@ function summary(){
     td.textContent = s===undefined ? "" : fmtSigned(s);
     td.className = "num msum " + (s>0?"pos":s<0?"neg":"");
   });
+  $("counts").classList.toggle("leer", !Object.keys(counts).length);
   $("counts").innerHTML = Object.keys(counts).length
     ? [...SH.map(x=>x.name).filter(n=>counts[n]), ...Object.keys(counts).filter(n=>!SH.some(x=>x.name===n))]
         .map(n=>`<div class="row"><span>${esc(n)}</span><b>${counts[n]}</b></div>`).join("")
