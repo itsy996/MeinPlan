@@ -122,6 +122,15 @@
   body.boss td.c-shift{min-width:135px;width:1%} body.boss td.c-time{min-width:86px;width:1%} body.boss td.c-note{min-width:200px;width:auto}
   body.boss td.c-time input{padding:4px 5px}
   #tfoot td{font-weight:700;background:#fff7e6;border-top:2px solid var(--ink);position:sticky;bottom:0;white-space:nowrap}
+  .stable{border-collapse:collapse;font-size:14px;min-width:760px;width:100%}
+  .stable th,.stable td{border:1px solid #9aa3af;padding:5px 8px;text-align:center;white-space:nowrap}
+  .stable th{background:#e5e7eb;font-weight:700}
+  .stable td.sname{text-align:right;background:#f3f4f6;font-weight:600}
+  .stable tr.sdep td{background:#dbe4f5;text-align:left;font-weight:700}
+  .stable td.scell{cursor:pointer;font-weight:700;user-select:none}
+  .stable td.s-ok{background:#d9ead3;color:#1d4d1d}
+  .stable td.s-no{background:#e6a8a8;color:#3b1111}
+  .stable td.s-na{background:#fff;color:#6b7280}
   .chip{display:inline-flex;align-items:center;gap:4px;background:#fff3d6;border-radius:12px;padding:2px 4px 2px 9px;margin:2px 4px 2px 0;font-size:13px}
   .chip button{min-height:0;padding:0 6px;border:0;background:none;font-size:15px;line-height:1;color:var(--muted)}
   .shgrid{display:grid;grid-template-columns:minmax(200px,1.6fr) minmax(170px,1.1fr) minmax(170px,1.1fr) minmax(110px,.7fr) auto;gap:6px 8px;align-items:center}
@@ -209,8 +218,8 @@
     header input,header select,label.inline{width:100%;min-width:0}
     header input,header select{min-height:40px;padding:6px 8px}
     label.inline{display:block}
-    .hbtns{flex-wrap:nowrap}
-    .hbtns button{flex:1;min-height:38px;padding:6px 2px;font-size:13px;white-space:nowrap}
+    .hbtns{flex-wrap:wrap}
+    .hbtns button{flex:1 1 30%;min-height:38px;padding:6px 2px;font-size:13px;white-space:nowrap}
     .long{display:none} .short{display:inline}
     .status{text-align:left;min-height:0}
     .status:empty{display:none}
@@ -310,6 +319,7 @@
   <span class="spacer"></span>
   <span class="status" id="status"></span>
   <div class="hbtns">
+    <button id="btnStatus" hidden><span class="long">📋 Versand</span><span class="short">📋 Versand</span></button>
     <button id="btnSettings"><span class="long">Einstellungen</span><span class="short">⚙ Einstellungen</span></button>
     <button id="btnPdf" class="primary"><span class="long">⤓ Als PDF speichern</span><span class="short">⤓ PDF</span></button>
     <button id="btnMail" hidden><span class="long">✉ Per E-Mail senden</span><span class="short">✉ E-Mail</span></button>
@@ -458,6 +468,16 @@
   </div>
   <p class="muted" id="pdfMsg" style="min-height:1.2em;margin-top:10px"></p>
   <div class="actions"><button type="button" onclick="this.closest('dialog').close()">Schließen</button></div>
+</dialog>
+
+<dialog id="statusDlg">
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <h2 style="margin:0">Versand der Spesenkarten</h2>
+    <select id="statusYear"></select>
+    <span class="muted">✓ verschickt · ✗ offen · – nicht nötig (Feld anklicken zum Ändern)</span>
+  </div>
+  <div class="scroll-x" style="margin-top:12px"><table class="stable" id="statusTable"></table></div>
+  <div class="actions"><button type="button" class="primary" onclick="this.closest('dialog').close()">Schließen</button></div>
 </dialog>
 
 <div id="printView"></div>
@@ -646,6 +666,7 @@ async function start(){
   document.body.classList.toggle("boss", isBoss(me));
   $("roleLabel").textContent = me.role === "admin" ? "Admin" : `Chef${chefDeps(me.id).length ? " · " + chefDeps(me.id).join(", ") : ""}`;
   $("btnMail").hidden = !isBoss(me);          // E-Mail nur für Chef/Admin
+  $("btnStatus").hidden = !isBoss(me);
   $("mailFields").hidden = !isBoss(me);
   if(isBoss(me)) await loadTeam();
   await selectPerson(me.id);
@@ -1313,44 +1334,56 @@ const pdfTeam = () => team.filter(p => p.approved && p.id !== me.id);
 function loadScript(src){
   return new Promise((ok, fail) => { const t = document.createElement("script"); t.src = src; t.onload = ok; t.onerror = fail; document.head.appendChild(t); });
 }
-async function allPdfs(){
-  const btn = $("pdfAll"), msg = $("pdfMsg"); btn.disabled = true;
-  try{
-    if(!window.html2canvas) await loadScript("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js");
-    if(!window.jspdf)       await loadScript("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js");
-  } catch(e){ msg.textContent = "PDF-Bibliothek konnte nicht geladen werden (Internet nötig)."; btn.disabled = false; return; }
+async function loadPdfLibs(){
+  if(!window.html2canvas) await loadScript("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js");
+  if(!window.jspdf)       await loadScript("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js");
+}
+function periodRange(v = $("month").value){
+  const [y] = v.split("-");
+  return {from: isYear(v) ? `${y}-01-01` : `${v}-01`, to: isYear(v) ? `${y}-12-31` : `${v}-31`,
+          label: $("month").selectedOptions[0].textContent.replace(/^Ganzes Jahr /, "")};
+}
+const pdfName = (p, label) => `Spesenkarte ${fullName(p)} ${label}`.replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, " ").trim();
 
-  const v = $("month").value, [y] = v.split("-");
-  const from = isYear(v) ? `${y}-01-01` : `${v}-01`, to = isYear(v) ? `${y}-12-31` : `${v}-31`;
-  const label = $("month").selectedOptions[0].textContent.replace(/^Ganzes Jahr /, "");
-  const list = pdfTeam();
-  const {data, error} = await sb.from("entries").select("*").in("user_id", list.map(p=>p.id)).gte("day", from).lte("day", to);
-  if(error){ msg.textContent = deMsg(error); btn.disabled = false; return; }
-
-  // aktuelle Ansicht merken, für jede Person kurz umschalten
+// Spesenkarte (Firmenformat) einer Person als PDF-Datei erzeugen
+async function makePdf(p, ents){
   const keep = {viewed, entries, S, SH, K};
   const stage = document.createElement("div"); stage.id = "pdfStage"; document.body.appendChild(stage);
+  try{
+    viewed = p; S = mergeSettings(p.settings); SH = shiftsFor(p); K = ratesFor(p); entries = ents;
+    buildBossPrint(stage);
+    await Promise.all([...stage.querySelectorAll("img")].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+    const pdf = new jspdf.jsPDF({orientation:"landscape", unit:"mm", format:"a4"});
+    const sheets = [...stage.querySelectorAll(".psheet")];
+    for(let k=0; k<sheets.length; k++){
+      const c = await html2canvas(sheets[k], {scale:2, backgroundColor:"#fff"});
+      if(k) pdf.addPage();
+      pdf.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 297, Math.min(210, c.height * 297 / c.width));
+    }
+    return pdf.output("blob");
+  } finally {
+    ({viewed, entries, S, SH, K} = keep);
+    stage.remove();
+  }
+}
+
+async function allPdfs(){
+  const btn = $("pdfAll"), msg = $("pdfMsg"); btn.disabled = true;
+  try{ await loadPdfLibs(); }
+  catch(e){ msg.textContent = "PDF-Bibliothek konnte nicht geladen werden (Internet nötig)."; btn.disabled = false; return; }
+  const {from, to, label} = periodRange(), list = pdfTeam();
+  const {data, error} = await sb.from("entries").select("*").in("user_id", list.map(p=>p.id)).gte("day", from).lte("day", to);
+  if(error){ msg.textContent = deMsg(error); btn.disabled = false; return; }
   const zip = new JSZip(), names = new Set();
   try{
     for(let i=0; i<list.length; i++){
       const p = list[i];
       msg.textContent = `PDF ${i+1} von ${list.length}: ${fullName(p)} …`;
-      viewed = p; S = mergeSettings(p.settings); SH = shiftsFor(p); K = ratesFor(p);
-      entries = {}; for(const r of data) if(r.user_id === p.id) entries[r.day] = fromRow(r);
-      buildBossPrint(stage);
-      await Promise.all([...stage.querySelectorAll("img")].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
-      const pdf = new jspdf.jsPDF({orientation:"landscape", unit:"mm", format:"a4"});
-      const sheets = [...stage.querySelectorAll(".psheet")];
-      for(let k=0; k<sheets.length; k++){
-        const c = await html2canvas(sheets[k], {scale:2, backgroundColor:"#fff"});
-        if(k) pdf.addPage();
-        const w = 297, h = Math.min(210, c.height * w / c.width);
-        pdf.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, w, h);
-      }
-      let fname = `Spesenkarte ${fullName(p)} ${label}`.replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, " ").trim();
+      const ents = {}; for(const r of data) if(r.user_id === p.id) ents[r.day] = fromRow(r);
+      let fname = pdfName(p, label);
       while(names.has(fname)) fname += " (2)";
       names.add(fname);
-      zip.file(fname + ".pdf", pdf.output("arraybuffer"));
+      zip.file(fname + ".pdf", await makePdf(p, ents));
     }
     msg.textContent = "ZIP wird erstellt …";
     const blob = await zip.generateAsync({type:"blob"});
@@ -1358,11 +1391,55 @@ async function allPdfs(){
     msg.textContent = `Fertig ✓ – ${list.length} PDFs im ZIP „Spesenkarten ${label}.zip“.`;
   } catch(e){
     console.error(e); msg.textContent = "Fehler beim Erstellen der PDFs.";
-  } finally {
-    ({viewed, entries, S, SH, K} = keep);
-    stage.remove(); btn.disabled = false;
-  }
+  } finally { btn.disabled = false; }
 }
+
+/* =====================================================================
+   VERSAND-ÜBERSICHT (✓ verschickt / ✗ offen / – nicht nötig)
+   ===================================================================== */
+async function markSent(uid, v){
+  const months = isYear(v) ? Array.from({length:12}, (_,i) => `${v}-${pad(i+1)}`) : [v];
+  await sb.from("sent_cards").upsert(months.map(m => ({user_id:uid, month:m, status:"sent", sent_at:new Date().toISOString(), sent_by:me.id})));
+}
+let statusYear = null;
+$("btnStatus").onclick = async () => {
+  await loadTeam();
+  statusYear = statusYear || Number($("month").value.slice(0,4));
+  $("statusYear").innerHTML = YEARS.map(y => `<option${y===statusYear?" selected":""}>${y}</option>`).join("");
+  await renderStatus();
+  $("statusDlg").showModal();
+};
+$("statusYear").onchange = () => { statusYear = Number($("statusYear").value); renderStatus(); };
+async function renderStatus(){
+  const people = team.filter(p => p.approved && p.id !== me.id)
+    .sort((a,b) => (depName(a.department_id)||"~").localeCompare(depName(b.department_id)||"~") || (a.nachname||"").localeCompare(b.nachname||""));
+  const {data, error} = await sb.from("sent_cards").select("*").gte("month", `${statusYear}-01`).lte("month", `${statusYear}-12`);
+  if(error){ $("statusTable").innerHTML = `<tr><td class="neg">${esc(deMsg(error))}</td></tr>`; return; }
+  const st = {}; for(const r of data) st[`${r.user_id}|${r.month}`] = r.status;
+  const mon = Array.from({length:12}, (_,i) => `${statusYear}-${pad(i+1)}`);
+  const short = ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
+  let html = `<tr><th>Name</th>${mon.map((m,i)=>`<th>${short[i]} ${String(statusYear).slice(2)}</th>`).join("")}</tr>`, lastDep = null;
+  for(const p of people){
+    const dep = depName(p.department_id) || "Ohne Abteilung";
+    if(dep !== lastDep){ html += `<tr class="sdep"><td colspan="13">${esc(dep)}</td></tr>`; lastDep = dep; }
+    html += `<tr><td class="sname">${esc(p.nachname || fullName(p))}${p.vorname ? `<span class="muted">, ${esc(p.vorname)}</span>` : ""}</td>` +
+      mon.map(m => { const v = st[`${p.id}|${m}`];
+        const cls = v==="sent" ? "s-ok" : v==="na" ? "s-na" : "s-no", txt = v==="sent" ? "✓" : v==="na" ? "–" : "✗";
+        return `<td class="scell ${cls}" data-u="${p.id}" data-m="${m}" data-v="${v||""}" title="Klicken zum Ändern">${txt}</td>`; }).join("") + `</tr>`;
+  }
+  if(!people.length) html += `<tr><td colspan="13" class="muted">Keine Mitarbeiter.</td></tr>`;
+  $("statusTable").innerHTML = html;
+}
+// Klick: ✗ → ✓ → – → ✗
+$("statusTable").addEventListener("click", async ev => {
+  const td = ev.target.closest(".scell"); if(!td) return;
+  const next = {"":"sent", sent:"na", na:""}[td.dataset.v];
+  const {error} = next
+    ? await sb.from("sent_cards").upsert({user_id:td.dataset.u, month:td.dataset.m, status:next, sent_at:new Date().toISOString(), sent_by:me.id})
+    : await sb.from("sent_cards").delete().eq("user_id", td.dataset.u).eq("month", td.dataset.m);
+  if(error) return alert(deMsg(error));
+  renderStatus();
+});
 
 /* =====================================================================
    EXCEL (ExcelJS) + Unterschrift „Bild in Zelle“ C40
@@ -1484,22 +1561,29 @@ function saveFile(file){
 
 /* ---------- Per E-Mail senden ---------- */
 $("btnMail").onclick = async () => {
-  if(excelMissing()) return;
   await flushSaves();
-  const {file, fileName, label} = await buildFile();
-  const name = fullName(viewed);
+  setStatus("PDF wird erstellt …");
+  try{ await loadPdfLibs(); } catch(e){ return setStatus("PDF-Bibliothek konnte nicht geladen werden (Internet nötig).", true); }
+  const v = $("month").value, {label} = periodRange(v), who = viewed;
+  const fileName = pdfName(who, label) + ".pdf";
+  let file;
+  try{ file = new File([await makePdf(who, entries)], fileName, {type:"application/pdf"}); }
+  catch(e){ console.error(e); return setStatus("Fehler beim Erstellen der PDF.", true); }
+  setStatus("");
+  const name = fullName(who);
   const subject = `Spesenkarte ${name} ${label}`.replace(/\s+/g," ").trim();
   const body = `Hallo,\n\nanbei meine Spesenkarte für ${label}.\n\nViele Grüße\n${name}`;
   const touch = matchMedia("(pointer:coarse)").matches;
   if(touch && navigator.canShare && navigator.canShare({files:[file]})){
     const share = () => navigator.share({files:[file], title:subject, text:body});
-    try{ await share(); return; }
+    try{ await share(); await markSent(who.id, v); return; }
     catch(e){
       if(e.name === "AbortError") return;
-      if(e.name === "NotAllowedError"){ $("shareDlg").showModal(); $("shareGo").onclick = async () => { $("shareDlg").close(); try{ await share(); }catch(_){} }; return; }
+      if(e.name === "NotAllowedError"){ $("shareDlg").showModal(); $("shareGo").onclick = async () => { $("shareDlg").close(); try{ await share(); await markSent(who.id, v); }catch(_){} }; return; }
     }
   }
   saveFile(file);
+  await markSent(who.id, v);
   const to = (S.mailTo || "").trim(), cc = (S.mailCc || "").trim();
   const q = [cc && `cc=${encodeURIComponent(cc)}`, `subject=${encodeURIComponent(subject)}`,
              `body=${encodeURIComponent(body + "\n\n(Datei im Download-Ordner: " + fileName + " – bitte anhängen)")}`].filter(Boolean).join("&");
