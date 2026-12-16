@@ -71,6 +71,8 @@
   main{margin:14px 0;padding:0 16px;display:flex;flex-direction:column;gap:14px}
   main > aside{order:-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;align-items:stretch}
   #counts{font-size:12px} #counts .row{padding:0}
+  .sumhead{display:flex;justify-content:space-between;align-items:center}
+  .morebtn{display:none}
   /* Bilder immer mittig und vollständig im Rahmen */
   #sigBox,.sigbox2,.codebox{overflow:hidden;box-sizing:border-box}
   /* feste Pixel-Grenzen (zuverlässig auch in Safari): Bild bleibt mittig im Rahmen */
@@ -239,7 +241,8 @@
   @media (max-width:700px){
     body{font-size:16px}
     input,select,button{font-size:16px}
-    input[type=time]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;text-align:left;line-height:24px}
+    input[type=time]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;text-align:center;line-height:24px;padding:6px 2px}
+    #tbl tr.day td[data-l]::before{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     header{padding:8px 10px 10px;padding-top:calc(8px + env(safe-area-inset-top));box-shadow:0 2px 8px rgba(0,0,0,.06)}
     .hme{font-size:17px;order:-1;width:100%;flex:none}
     .hrow{gap:6px}
@@ -258,14 +261,39 @@
     .chefbar{flex-wrap:wrap;padding:6px}
     .chefbar select{min-width:0;flex:1}
     main{padding:0 8px 90px;margin-top:10px;gap:12px}
-    main > aside{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding-bottom:4px;align-items:flex-start}
-    main > aside > .card{flex:0 0 82%;scroll-snap-align:start}
+    /* Infos: nur die Übersicht, Rest über "Mehr" */
+    main > aside{display:grid;grid-template-columns:1fr;gap:8px}
+    main > aside > .card{width:auto}
+    main > aside > .card:not(:first-child){display:none}
+    body.showmore main > aside > .card:not(:first-child):not([hidden]){display:block}
+    .morebtn{display:inline-flex;min-height:28px;padding:2px 10px;font-size:13px;border-radius:14px}
+    aside .row{font-size:14px}
+    .big{font-size:20px}
+
+    /* Chef-Ansicht: berechnete Werte als kompakte Zeile, leere ausblenden */
+    body.boss #tbl tr.day{grid-template-areas:"date date date over" "shift shift shift shift" "start end pStart pEnd" "note note note note"}
+    body.boss #tbl tr.day td[class*="b-"]:not(.b-over){grid-column:span 2}
+    body.boss td.c-time,body.boss td.c-shift,body.boss td.c-note{min-width:0!important;width:auto!important}
+    body.boss td.c-time input{padding:6px 2px}
+    body.boss #tbl tr.day td.b-over{grid-area:over;text-align:right;align-self:center;font-size:18px;font-weight:700}
+    body.boss #tbl tr.day td.b-over::before{display:none}
+    body.boss #tbl tr.day td.empty:not(.b-over){display:none}
+    body.boss #tbl tr.day td[class*="b-"]:not(.b-over){font-size:13px;text-align:left;background:#eef8fd!important;border-radius:6px;padding:4px 8px}
+    body.boss #tbl tr.day td[class*="b-"]:not(.b-over)::before{display:inline;margin:0 6px 0 0;font-size:12px}
+
+    /* Summe als Karte */
+    #tfoot, #tfoot tr{display:block}
+    #tfoot tr.bsum{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding:12px;background:#eef8fd}
+    #tfoot td{display:block;position:static;border:0;padding:0;background:transparent;text-align:left;width:auto}
+    #tfoot td.fsum{grid-column:1 / -1;font-size:17px}
+    #tfoot td.empty{display:none}
+    #tfoot td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted);font-weight:400}
     .card{border-radius:12px}
     thead{display:none}
     #tbl,#tbl tbody,#tbl tr,#tbl td{display:block;width:100%}
-    #tbl tr.day{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
-      grid-template-areas:"date over" "shift shift" "start end" "pStart pEnd" "note note";
-      gap:8px 10px;padding:12px;border-bottom:1px solid var(--line)}
+    #tbl tr.day{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+      grid-template-areas:"date date date over" "shift shift shift shift" "start end pStart pEnd" "note note note note";
+      gap:8px 6px;padding:12px;border-bottom:1px solid var(--line)}
     #tbl tr.day td{border:0;padding:0;min-width:0;width:auto;background:transparent!important}
     tr.we{background:var(--we)}
     tr.today{box-shadow:inset 4px 0 var(--blue)}
@@ -377,7 +405,7 @@
 
   <aside>
     <div class="card">
-      <h2 id="sumTitle">Übersicht</h2>
+      <div class="sumhead"><h2 id="sumTitle">Übersicht</h2><button type="button" id="moreBtn" class="morebtn">Mehr ▾</button></div>
       <div class="row"><span>Überstunden</span><b id="sOver" class="big">0,00</b></div>
       <div class="row"><span>Gearbeitete Stunden</span><b id="sIst">0,00</b></div>
       <div class="row"><span>Soll (eingetragene Tage)</span><b id="sSoll">0,00</b></div>
@@ -846,7 +874,8 @@ function bossCells(c){
   return BOSS_COLS.map(([k,l]) => {
     const v = c[k];
     const txt = k==="code" ? (v||"–") : k==="over" ? (v===null ? "–" : num2(v)) : k==="netto" ? num2(v) : v ? num2(v) : "–";
-    return `<td class="num b-${k}" data-l="${l}">${esc(txt)}</td>`;
+    const empty = txt === "–" || (k === "netto" && !v);
+    return `<td class="num b-${k}${empty ? " empty" : ""}" data-l="${l}">${esc(txt)}</td>`;
   }).join("");
 }
 function bossTotals(){
@@ -857,10 +886,12 @@ function bossTotals(){
 function renderFoot(){
   const f = $("tfoot"); if(!isBoss(me)){ f.innerHTML = ""; return; }
   const t = bossTotals();
-  f.innerHTML = `<tr class="bsum"><td colspan="7">Summe</td>
-    <td class="num">${num2(t.netto)}</td><td class="num">${num2(t.over)} × ${esc(K.codeOver)}</td>
-    <td class="num">${num2(t.night)} €</td><td class="num">${num2(t.lateA)} × ${esc(K.codeLate1)}</td><td class="num">${num2(t.lateB)} × ${esc(K.codeLate2)}</td>
-    <td class="num">${num2(t.sat)} €</td><td class="num">${num2(t.sun)} €</td><td class="num">${num2(t.hol)} €</td><td class="num">${num2(t.trip)} €</td><td></td><td></td></tr>`;
+  const c = (l, v, zero) => `<td class="num${zero ? " empty" : ""}" data-l="${l}">${v}</td>`;
+  f.innerHTML = `<tr class="bsum"><td colspan="7" class="fsum">Summe</td>
+    ${c("Netto AZ", num2(t.netto))}${c("Überstunden", `${num2(t.over)} × ${esc(K.codeOver)}`)}
+    ${c("Nachtzuschlag", `${num2(t.night)} €`, !t.night)}${c("Spät bis 20:00", `${num2(t.lateA)} × ${esc(K.codeLate1)}`, !t.lateA)}${c("Spät ab 20:00", `${num2(t.lateB)} × ${esc(K.codeLate2)}`, !t.lateB)}
+    ${c("Samstag-Dienst", `${num2(t.sat)} €`, !t.sat)}${c("Sonntag-Dienst", `${num2(t.sun)} €`, !t.sun)}${c("Feiertag-Dienst", `${num2(t.hol)} €`, !t.hol)}${c("Spesen", `${num2(t.trip)} €`, !t.trip)}
+    <td class="empty"></td><td class="empty"></td></tr>`;
 }
 
 /* =====================================================================
@@ -974,6 +1005,10 @@ function summary(){
     : `<p class="muted">Noch keine Einträge.</p>`;
 }
 
+$("moreBtn").onclick = () => {
+  const on = document.body.classList.toggle("showmore");
+  $("moreBtn").textContent = on ? "Weniger ▴" : "Mehr ▾";
+};
 $("btnClear").onclick = async () => {
   const label = $("month").selectedOptions[0].textContent;
   if(!confirm(`Alle Einträge für „${label}“${viewed.id!==me.id?" von "+fullName(viewed):""} löschen?`)) return;
