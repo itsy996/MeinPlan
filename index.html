@@ -319,7 +319,7 @@
   <span class="spacer"></span>
   <span class="status" id="status"></span>
   <div class="hbtns">
-    <button id="btnStatus" hidden><span class="long">📋 Versand</span><span class="short">📋 Versand</span></button>
+    <button id="btnStatus" hidden><span class="long">✓ Kontrolle</span><span class="short">✓ Kontrolle</span></button>
     <button id="btnSettings"><span class="long">Einstellungen</span><span class="short">⚙ Einstellungen</span></button>
     <button id="btnPdf" class="primary"><span class="long">⤓ Als PDF speichern</span><span class="short">⤓ PDF</span></button>
     <button id="btnMail" hidden><span class="long">✉ Per E-Mail senden</span><span class="short">✉ E-Mail</span></button>
@@ -472,7 +472,7 @@
 
 <dialog id="statusDlg">
   <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-    <h2 style="margin:0">Versand der Spesenkarten</h2>
+    <h2 style="margin:0">Kontrolle – Spesenkarten</h2>
     <select id="statusYear"></select>
     <span class="muted">✓ verschickt · ✗ offen · – nicht nötig (Feld anklicken zum Ändern)</span>
   </div>
@@ -1399,8 +1399,21 @@ async function allPdfs(){
    ===================================================================== */
 async function markSent(uid, v){
   const months = isYear(v) ? Array.from({length:12}, (_,i) => `${v}-${pad(i+1)}`) : [v];
-  await sb.from("sent_cards").upsert(months.map(m => ({user_id:uid, month:m, status:"sent", sent_at:new Date().toISOString(), sent_by:me.id})));
+  const {error} = await sb.from("sent_cards").upsert(months.map(m => ({user_id:uid, month:m, status:"sent", sent_at:new Date().toISOString(), sent_by:me.id})));
+  if(error) setStatus("Kontrolle nicht gespeichert: " + deMsg(error), true);
+  else if($("statusDlg").open) renderStatus();
 }
+// Live: Änderungen (auch von anderen Chefs/Geräten) sofort anzeigen
+let statusChannel = null, statusPoll = null;
+function watchStatus(on){
+  if(on){
+    if(!statusChannel && sb.channel)
+      statusChannel = sb.channel("sent_cards").on("postgres_changes", {event:"*", schema:"public", table:"sent_cards"},
+        () => { if($("statusDlg").open) renderStatus(); }).subscribe();
+    clearInterval(statusPoll); statusPoll = setInterval(() => { if($("statusDlg").open) renderStatus(); }, 15000);   // Reserve
+  } else { clearInterval(statusPoll); statusPoll = null; }
+}
+$("statusDlg").addEventListener("close", () => watchStatus(false));
 let statusYear = null;
 $("btnStatus").onclick = async () => {
   await loadTeam();
@@ -1408,6 +1421,7 @@ $("btnStatus").onclick = async () => {
   $("statusYear").innerHTML = YEARS.map(y => `<option${y===statusYear?" selected":""}>${y}</option>`).join("");
   await renderStatus();
   $("statusDlg").showModal();
+  watchStatus(true);
 };
 $("statusYear").onchange = () => { statusYear = Number($("statusYear").value); renderStatus(); };
 async function renderStatus(){
@@ -1570,20 +1584,20 @@ $("btnMail").onclick = async () => {
   try{ file = new File([await makePdf(who, entries)], fileName, {type:"application/pdf"}); }
   catch(e){ console.error(e); return setStatus("Fehler beim Erstellen der PDF.", true); }
   setStatus("");
+  await markSent(who.id, v);                 // sofort in der Kontrolle als ✓ markieren
   const name = fullName(who);
   const subject = `Spesenkarte ${name} ${label}`.replace(/\s+/g," ").trim();
   const body = `Hallo,\n\nanbei meine Spesenkarte für ${label}.\n\nViele Grüße\n${name}`;
   const touch = matchMedia("(pointer:coarse)").matches;
   if(touch && navigator.canShare && navigator.canShare({files:[file]})){
     const share = () => navigator.share({files:[file], title:subject, text:body});
-    try{ await share(); await markSent(who.id, v); return; }
+    try{ await share(); return; }
     catch(e){
       if(e.name === "AbortError") return;
-      if(e.name === "NotAllowedError"){ $("shareDlg").showModal(); $("shareGo").onclick = async () => { $("shareDlg").close(); try{ await share(); await markSent(who.id, v); }catch(_){} }; return; }
+      if(e.name === "NotAllowedError"){ $("shareDlg").showModal(); $("shareGo").onclick = async () => { $("shareDlg").close(); try{ await share(); }catch(_){} }; return; }
     }
   }
   saveFile(file);
-  await markSent(who.id, v);
   const to = (S.mailTo || "").trim(), cc = (S.mailCc || "").trim();
   const q = [cc && `cc=${encodeURIComponent(cc)}`, `subject=${encodeURIComponent(subject)}`,
              `body=${encodeURIComponent(body + "\n\n(Datei im Download-Ordner: " + fileName + " – bitte anhängen)")}`].filter(Boolean).join("&");
