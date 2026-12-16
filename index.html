@@ -144,27 +144,7 @@
 
   /* ---------- PDF / Drucken ---------- */
   #printView{display:none}
-  @media print{
-    body{background:#fff;font-size:10px}
-    body > *:not(#printView){display:none!important}
-    #printView{display:block;color:#000}
-    .psheet{break-after:page;page-break-after:always}
-    .psheet:last-child{break-after:auto;page-break-after:auto}
-    .phead{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:6px;border-bottom:2px solid #000;padding-bottom:4px}
-    .phead h1{font-size:16px;margin:0}
-    .pmonth{font-size:14px;font-weight:700}
-    .ptable{width:100%;border-collapse:collapse;font-size:9.5px}
-    .ptable th,.ptable td{border:1px solid #bbb;padding:2px 4px;text-align:left;white-space:nowrap}
-    .ptable th{background:#e9eefb}
-    .ptable td.n{text-align:right}
-    .ptable td.note{white-space:normal}
-    .ptable tr.pwe td{background:#f1f4fb}
-    .ptable tfoot td{font-weight:700;background:#f5f5f5}
-    .ptable *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    .psig{margin-top:18px;width:240px}
-    .psig img{max-height:60px;max-width:240px;display:block}
-    .psig .pline{border-top:1px solid #000;margin-top:2px;padding-top:2px;font-size:9px}
-    /* Chef-/Admin-Format */
+  /* Chef-/Admin-Format (Druck + PDF-Erzeugung) */
     .bsheet{font-family:Calibri,"Segoe UI",Arial,sans-serif}
     .bsheet table{border-collapse:collapse;width:100%}
     .bsheet td,.bsheet th{border:1px solid #000;padding:1px 3px;font-size:7.6px;line-height:1.25}
@@ -191,6 +171,28 @@
     .bfoot td.sig img{max-height:44px;max-width:100%}
     .bfoot td.lbl{width:12%}
     .bsheet *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #pdfStage{position:fixed;left:-20000px;top:0;width:1123px;background:#fff;color:#000}
+  #pdfStage .psheet{width:1123px;padding:26px;box-sizing:border-box;background:#fff}
+  @media print{
+    body{background:#fff;font-size:10px}
+    body > *:not(#printView){display:none!important}
+    #printView{display:block;color:#000}
+    .psheet{break-after:page;page-break-after:always}
+    .psheet:last-child{break-after:auto;page-break-after:auto}
+    .phead{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:6px;border-bottom:2px solid #000;padding-bottom:4px}
+    .phead h1{font-size:16px;margin:0}
+    .pmonth{font-size:14px;font-weight:700}
+    .ptable{width:100%;border-collapse:collapse;font-size:9.5px}
+    .ptable th,.ptable td{border:1px solid #bbb;padding:2px 4px;text-align:left;white-space:nowrap}
+    .ptable th{background:#e9eefb}
+    .ptable td.n{text-align:right}
+    .ptable td.note{white-space:normal}
+    .ptable tr.pwe td{background:#f1f4fb}
+    .ptable tfoot td{font-weight:700;background:#f5f5f5}
+    .ptable *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .psig{margin-top:18px;width:240px}
+    .psig img{max-height:60px;max-width:240px;display:block}
+    .psig .pline{border-top:1px solid #000;margin-top:2px;padding-top:2px;font-size:9px}
   }
 
   @media (max-width:1000px){ main{grid-template-columns:1fr} .wrap{max-height:none} }
@@ -446,6 +448,16 @@
     <button id="shiftCancel" type="button">Abbrechen</button>
     <button id="shiftSave" class="primary" type="button">Speichern</button>
   </div>
+</dialog>
+
+<dialog id="pdfDlg" class="small" style="max-width:440px">
+  <h2>Als PDF speichern</h2>
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <button id="pdfOne" type="button">Nur diese Person</button>
+    <button id="pdfAll" type="button" class="primary">Alle Mitarbeiter</button>
+  </div>
+  <p class="muted" id="pdfMsg" style="min-height:1.2em;margin-top:10px"></p>
+  <div class="actions"><button type="button" onclick="this.closest('dialog').close()">Schließen</button></div>
 </dialog>
 
 <div id="printView"></div>
@@ -1216,7 +1228,7 @@ function buildPrint(){
 
 /* ---------- PDF für Chef/Admin: Spesenkarte im Firmenformat (A4 quer) ---------- */
 const DAYS_LONG = ["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
-function buildBossPrint(){
+function buildBossPrint(target = $("printView")){
   const v = $("month").value, dep = depName(viewed.department_id);
   const today = new Date(), todayStr = `${pad(today.getDate())}.${pad(today.getMonth()+1)}.${today.getFullYear()}`;
   const n = v => num2(v);
@@ -1267,11 +1279,24 @@ function buildBossPrint(){
       </table>
     </section>`;
   }
-  $("printView").innerHTML = html;
+  target.innerHTML = html;
 }
 
 $("btnPdf").onclick = async () => {
   await flushSaves();
+  if(isBoss(me)){
+    const list = pdfTeam();
+    $("pdfOne").textContent = `Nur ${fullName(viewed)}`;
+    $("pdfAll").textContent = `Alle Mitarbeiter (${list.length}) – ${$("month").selectedOptions[0].textContent}`;
+    $("pdfAll").disabled = !list.length;
+    $("pdfMsg").textContent = "";
+    return $("pdfDlg").showModal();
+  }
+  printCurrent();
+};
+$("pdfOne").onclick = () => { $("pdfDlg").close(); printCurrent(); };
+$("pdfAll").onclick = () => allPdfs();
+function printCurrent(){
   const boss = isBoss(me);
   if(boss) buildBossPrint(); else buildPrint();
   $("pageStyle").textContent = `@page{size:A4 ${boss ? "landscape" : "portrait"};margin:${boss ? 7 : 10}mm}`;
@@ -1281,7 +1306,63 @@ $("btnPdf").onclick = async () => {
   document.title = `Spesenkarte ${fullName(viewed)} ${label}`;          // = Dateiname der PDF
   window.addEventListener("afterprint", () => { document.title = oldTitle; }, {once:true});
   setTimeout(() => window.print(), 50);
-};
+}
+
+/* ---------- Chef/Admin: PDFs für alle Mitarbeiter (ZIP) ---------- */
+const pdfTeam = () => team.filter(p => p.approved && p.id !== me.id);
+function loadScript(src){
+  return new Promise((ok, fail) => { const t = document.createElement("script"); t.src = src; t.onload = ok; t.onerror = fail; document.head.appendChild(t); });
+}
+async function allPdfs(){
+  const btn = $("pdfAll"), msg = $("pdfMsg"); btn.disabled = true;
+  try{
+    if(!window.html2canvas) await loadScript("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js");
+    if(!window.jspdf)       await loadScript("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js");
+  } catch(e){ msg.textContent = "PDF-Bibliothek konnte nicht geladen werden (Internet nötig)."; btn.disabled = false; return; }
+
+  const v = $("month").value, [y] = v.split("-");
+  const from = isYear(v) ? `${y}-01-01` : `${v}-01`, to = isYear(v) ? `${y}-12-31` : `${v}-31`;
+  const label = $("month").selectedOptions[0].textContent.replace(/^Ganzes Jahr /, "");
+  const list = pdfTeam();
+  const {data, error} = await sb.from("entries").select("*").in("user_id", list.map(p=>p.id)).gte("day", from).lte("day", to);
+  if(error){ msg.textContent = deMsg(error); btn.disabled = false; return; }
+
+  // aktuelle Ansicht merken, für jede Person kurz umschalten
+  const keep = {viewed, entries, S, SH, K};
+  const stage = document.createElement("div"); stage.id = "pdfStage"; document.body.appendChild(stage);
+  const zip = new JSZip(), names = new Set();
+  try{
+    for(let i=0; i<list.length; i++){
+      const p = list[i];
+      msg.textContent = `PDF ${i+1} von ${list.length}: ${fullName(p)} …`;
+      viewed = p; S = mergeSettings(p.settings); SH = shiftsFor(p); K = ratesFor(p);
+      entries = {}; for(const r of data) if(r.user_id === p.id) entries[r.day] = fromRow(r);
+      buildBossPrint(stage);
+      await Promise.all([...stage.querySelectorAll("img")].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+      const pdf = new jspdf.jsPDF({orientation:"landscape", unit:"mm", format:"a4"});
+      const sheets = [...stage.querySelectorAll(".psheet")];
+      for(let k=0; k<sheets.length; k++){
+        const c = await html2canvas(sheets[k], {scale:2, backgroundColor:"#fff"});
+        if(k) pdf.addPage();
+        const w = 297, h = Math.min(210, c.height * w / c.width);
+        pdf.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, w, h);
+      }
+      let fname = `Spesenkarte ${fullName(p)} ${label}`.replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, " ").trim();
+      while(names.has(fname)) fname += " (2)";
+      names.add(fname);
+      zip.file(fname + ".pdf", pdf.output("arraybuffer"));
+    }
+    msg.textContent = "ZIP wird erstellt …";
+    const blob = await zip.generateAsync({type:"blob"});
+    saveFile(new File([blob], `Spesenkarten ${label}.zip`, {type:"application/zip"}));
+    msg.textContent = `Fertig ✓ – ${list.length} PDFs im ZIP „Spesenkarten ${label}.zip“.`;
+  } catch(e){
+    console.error(e); msg.textContent = "Fehler beim Erstellen der PDFs.";
+  } finally {
+    ({viewed, entries, S, SH, K} = keep);
+    stage.remove(); btn.disabled = false;
+  }
+}
 
 /* =====================================================================
    EXCEL (ExcelJS) + Unterschrift „Bild in Zelle“ C40
