@@ -67,8 +67,13 @@
   .chefbar{display:flex;gap:10px;align-items:center;background:#eef8fd;border:1px solid #bfe3f4;border-radius:8px;padding:6px 10px}
   .chefbar select{min-width:220px}
 
-  main{margin:16px 0;padding:0 16px;display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px}
-  @media (min-width:1600px){ main{grid-template-columns:minmax(0,1fr) 320px} }
+  /* Infos oben als Kartenreihe, Tabelle darunter in voller Breite */
+  main{margin:14px 0;padding:0 16px;display:flex;flex-direction:column;gap:14px}
+  main > aside{order:-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;align-items:stretch}
+  main > aside > .card{margin:0}
+  main > aside > .card[hidden]{display:none}
+  #counts{columns:2;column-gap:18px}
+  #counts .row{break-inside:avoid}
 
   /* ---------- Tabelle ---------- */
   table{border-collapse:collapse;width:100%;table-layout:auto}
@@ -76,30 +81,30 @@
   th{font-size:12px;color:var(--muted);font-weight:600;background:#fafbfc;position:sticky;top:0;z-index:1;white-space:nowrap}
   td{white-space:nowrap}
   td input,td select{width:100%}
-  td.c-shift{min-width:150px;width:12%}
-  td.c-time{min-width:100px;width:8%}
-  td.c-note{min-width:150px;width:40%}
+  td.c-shift{min-width:230px;width:20%}
+  td.c-time{min-width:92px;width:7%}
+  td.c-note{min-width:150px;width:34%}
   td.c-over{min-width:90px}
   tr.we td{background:var(--we)}
   tr.today td:first-child{box-shadow:inset 3px 0 var(--blue)}
   tr.mhead td{background:#e9eefb;font-weight:600}
   td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
   .wd-m{display:none}
-  .wrap{overflow:auto;max-height:calc(100vh - 130px)}
+  .wrap{overflow:auto;max-height:calc(100vh - 150px)}
 
-  aside .card{padding:14px 16px;margin-bottom:16px}
+  aside .card{padding:12px 14px}
   aside h2{font-size:14px;margin:0 0 10px}
   .row{display:flex;justify-content:space-between;padding:3px 0}
   .row b{font-variant-numeric:tabular-nums}
   .big{font-size:22px}
-  #sigBox{display:flex;align-items:center;justify-content:center;min-height:100px;border:1px dashed #c4cad4;border-radius:8px;background:#fff;padding:8px}
-  #sigImg{display:none;max-width:100%;max-height:100px}
+  #sigBox{display:flex;align-items:center;justify-content:center;min-height:72px;border:1px dashed #c4cad4;border-radius:8px;background:#fff;padding:8px}
+  #sigImg{display:none;max-width:100%;max-height:70px}
   #sigImg[src]{display:block}
   .codebox{display:flex;align-items:center;justify-content:center;border:1px dashed #c4cad4;border-radius:8px;background:#fff;padding:6px;aspect-ratio:50.25/16.43}
   #codeImg{display:none;width:100%;height:100%;object-fit:contain}
   #codeImg[src]{display:block}
-  .sigbox2{display:flex;align-items:center;justify-content:center;min-height:90px;border:1px dashed #c4cad4;border-radius:8px;background:#fff;padding:8px}
-  #mySigImg{display:none;max-width:100%;max-height:90px}
+  .sigbox2{display:flex;align-items:center;justify-content:center;min-height:72px;border:1px dashed #c4cad4;border-radius:8px;background:#fff;padding:8px}
+  #mySigImg{display:none;max-width:100%;max-height:70px}
   #mySigImg[src]{display:block}
   .sigbar{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px}
   .sigbar button{min-height:32px;padding:4px 10px}
@@ -126,12 +131,11 @@
   .depadd{display:flex;gap:8px;margin-top:10px}
   .depadd input{flex:1;min-width:0}
   .ttable select{min-height:32px;padding:3px 6px;max-width:200px}
-  body.boss main{grid-template-columns:minmax(0,1fr) 230px}
   body.boss #tbl{min-width:1650px}
   body.boss td.num{font-weight:500;font-size:13px;color:#374151}
   body.boss td.b-over{font-weight:700;color:var(--ink)}
   body.boss th.num{text-align:right;white-space:normal;min-width:62px;line-height:1.15}
-  body.boss td.c-shift{min-width:135px;width:1%} body.boss td.c-time{min-width:86px;width:1%} body.boss td.c-note{min-width:200px;width:auto}
+  body.boss td.c-shift{min-width:210px;width:1%} body.boss td.c-time{min-width:82px;width:1%} body.boss td.c-note{min-width:200px;width:auto}
   body.boss td.c-time input{padding:4px 5px}
   #tfoot td{font-weight:700;background:#eef8fd;border-top:2px solid var(--ink);position:sticky;bottom:0;white-space:nowrap}
   .stable{border-collapse:collapse;font-size:14px;min-width:760px;width:100%}
@@ -216,7 +220,7 @@
     .psig .pline{border-top:1px solid #000;margin-top:2px;padding-top:2px;font-size:9px}
   }
 
-  @media (max-width:1000px){ main, body.boss main{grid-template-columns:1fr} .wrap{max-height:none} }
+  @media (max-width:1000px){ .wrap{max-height:none} }
 
   /* ---------- Handy ---------- */
   @media (max-width:700px){
@@ -240,6 +244,8 @@
     .chefbar{flex-wrap:wrap;padding:6px}
     .chefbar select{min-width:0;flex:1}
     main{padding:0 8px 90px;margin-top:10px;gap:12px}
+    main > aside{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding-bottom:4px;align-items:flex-start}
+    main > aside > .card{flex:0 0 82%;scroll-snap-align:start}
     .card{border-radius:12px}
     thead{display:none}
     #tbl,#tbl tbody,#tbl tr,#tbl td{display:block;width:100%}
