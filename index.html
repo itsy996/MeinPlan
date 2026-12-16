@@ -170,6 +170,28 @@
   dialog#teamDlg{max-width:1500px;width:96vw}
   #teamDlg .ttable{font-size:14.5px}
   #teamDlg .ttable td,#teamDlg .ttable th{padding:8px 10px}
+  #teamUsers td.tn b{font-weight:normal}
+  @media (max-width:700px){
+    dialog#teamDlg{width:100vw;max-width:100vw;padding:16px 14px}
+    #teamDlg .scroll-x{overflow:visible}
+    #teamDlg .ttable,#teamDlg .ttable tbody{display:block}
+    #teamDlg .ttable tr:first-child{display:none}
+    #teamDlg .ttable tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+    #teamDlg .ttable td{display:block;border:0;padding:0!important;white-space:normal;min-width:0;text-align:left!important;overflow-wrap:anywhere}
+    #teamDlg .ttable td.tn{grid-column:1/-1;font-size:16px}
+    #teamDlg .ttable td.tn b{font-weight:700}
+    #teamDlg .ttable td.tf{grid-column:1/-1}
+    #teamDlg .ttable td.tm{color:var(--muted);margin-top:-6px}
+    #teamDlg .ttable td.tx{display:none}
+    #teamDlg .ttable td[colspan]{grid-column:1/-1}
+    #teamDlg .ttable td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+    #teamDlg .ttable select{width:100%;max-width:100%;min-height:40px;font-size:15px}
+    #teamDlg .ttable button{min-height:38px;font-size:14px}
+    #teamDlg .acts{gap:8px}
+    #teamDlg .chip{font-size:14px;padding:4px 4px 4px 10px}
+    #teamDlg .depadd{display:flex;flex-direction:column;gap:8px}
+    #teamDlg .depadd input,#teamDlg .depadd button{width:100%}
+  }
   .shgrid .gh{font-size:12px;color:var(--muted)}
   .shrow{display:contents}
   .shrow input,.shrow select{width:100%;min-width:0}
@@ -1173,8 +1195,8 @@ async function renderTeam(){
   $("depAdmin").querySelector("h3").textContent = admin ? "Abteilungen" : "Meine Abteilungen";
   if(!admin && myDeps.length){
     $("depTable").innerHTML = `<tr><th>Abteilung</th><th class="num">Personen</th><th></th></tr>` + myDeps.map(d =>
-      `<tr><td><b>${esc(d.name)}</b></td><td class="num">${team.filter(p=>p.department_id===d.id).length}</td>
-       <td><div class="acts"><button data-shifts="${d.id}">Schichten</button></div></td></tr>`).join("");
+      `<tr><td class="tn"><b>${esc(d.name)}</b></td><td class="num" data-l="Personen">${team.filter(p=>p.department_id===d.id).length}</td>
+       <td class="tf"><div class="acts"><button data-shifts="${d.id}">Schichten</button></div></td></tr>`).join("");
   }
   if(admin){
     await loadDeps(); await loadChefs();
@@ -1186,8 +1208,8 @@ async function renderTeam(){
         return p ? `<span class="chip">${esc(fullName(p))}<button title="entfernen" data-rmchef="${d.id}|${id}">×</button></span>` : ""; }).join("");
       const add = candidates.filter(p=>!chefIds.includes(p.id));
       const addSel = add.length ? `<select data-addchef="${d.id}"><option value="">+ Abteilungsleiter hinzufügen</option>${add.map(p=>`<option value="${p.id}">${esc(fullName(p))}</option>`).join("")}</select>` : "";
-      return `<tr><td><b>${esc(d.name)}</b></td><td style="white-space:normal">${chips}${addSel}</td><td class="num">${members.length}</td>
-        <td><div class="acts"><button data-shifts="${d.id}">Schichten &amp; Sätze</button><button class="danger" data-depdel="${d.id}">Löschen</button></div></td></tr>`;
+      return `<tr><td class="tn"><b>${esc(d.name)}</b></td><td class="tf" style="white-space:normal" data-l="Abteilungsleiter">${chips}${addSel}</td><td class="num" data-l="Personen">${members.length}</td>
+        <td class="tf"><div class="acts"><button data-shifts="${d.id}">Schichten &amp; Sätze</button><button class="danger" data-depdel="${d.id}">Löschen</button></div></td></tr>`;
     }).join("") : `<tr><td colspan="4" class="muted">Noch keine Abteilungen.</td></tr>`);
   }
   $("teamUsers").innerHTML = `<tr><th>Name</th><th>E-Mail</th><th>Abteilung</th><th>Status</th><th></th></tr>` + team.map(p => {
@@ -1202,7 +1224,7 @@ async function renderTeam(){
       !p.approved ? `<button class="primary" data-approve="${p.id}">Freigeben</button>` : "",
       admin && p.role==="chef" ? `<button data-unchef="${p.id}">Abteilungsleiter-Rechte entfernen</button>` : "",
       (admin || p.role==="worker") ? `<button class="danger" data-del="${p.id}">Entfernen</button>` : ""].join("");   // Abteilungsleiter: nur Mitarbeiter
-    return `<tr><td>${esc(fullName(p))}${self?" (ich)":""}</td><td>${esc(p.email)}</td><td>${dep}</td><td>${badge}</td><td><div class="acts">${acts}</div></td></tr>`;
+    return `<tr><td class="tn"><b>${esc(fullName(p))}${self?" (ich)":""}</b></td><td class="tf tm">${esc(p.email)}</td><td data-l="Abteilung">${dep}</td><td data-l="Status">${badge}</td><td class="tf${acts.trim()?"":" tx"}"><div class="acts">${acts}</div></td></tr>`;
   }).join("");
 }
 
