@@ -46,7 +46,7 @@
 
   /* ---------- Kopf ---------- */
   header{background:var(--card);border-bottom:1px solid var(--line);padding:10px 20px 12px;position:sticky;top:0;z-index:5}
-  .hme{text-align:center;font-size:21px;font-weight:800;font-style:italic;letter-spacing:-.3px;margin-bottom:8px;display:flex;justify-content:center;align-items:center;gap:8px}
+  .hme{flex:1;min-width:180px;text-align:center;font-size:21px;font-weight:800;font-style:italic;letter-spacing:-.3px;display:flex;justify-content:center;align-items:center;gap:8px}
   .hme .badge{font-style:normal;letter-spacing:0}
   header::before,.authbox::before{content:"";display:block;height:4px;margin:-10px -20px 10px;background:linear-gradient(90deg,var(--red) 0 50%,var(--blue) 50% 100%)}
   .authbox::before{margin:-24px -24px 20px}
@@ -71,6 +71,11 @@
   main{margin:14px 0;padding:0 16px;display:flex;flex-direction:column;gap:14px}
   main > aside{order:-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;align-items:stretch}
   #counts{font-size:12px} #counts .row{padding:0}
+  /* Bilder immer mittig und vollständig im Rahmen */
+  #sigBox,.sigbox2,.codebox{overflow:hidden;box-sizing:border-box}
+  /* feste Pixel-Grenzen (zuverlässig auch in Safari): Bild bleibt mittig im Rahmen */
+  #sigImg[src],#mySigImg[src],#codeImg[src]{display:block;margin:auto;width:auto!important;height:auto!important;
+    max-width:100%!important;max-height:44px!important;object-fit:contain}
   main > aside > .card{margin:0}
   main > aside > .card[hidden]{display:none}
   #counts{columns:2;column-gap:18px}
@@ -101,14 +106,13 @@
   .row{display:flex;justify-content:space-between;padding:3px 0}
   .row b{font-variant-numeric:tabular-nums}
   .big{font-size:20px;line-height:1.1}
-  #sigBox{display:flex;align-items:center;justify-content:center;height:48px;min-height:0;border:1px dashed #c4cad4;border-radius:8px;background:#fff;padding:8px}
+  #sigBox{display:flex;align-items:center;justify-content:center;height:54px;min-height:0;border:1px dashed #c4cad4;border-radius:8px;background:#fff;padding:4px}
   #sigImg{display:none;max-width:100%;max-height:70px}
   #sigImg[src]{display:block}
-  .codebox{display:flex;align-items:center;justify-content:center;border:1px dashed #c4cad4;border-radius:8px;background:#fff;padding:3px;height:48px}
-  #codeImg{height:100%!important;width:auto!important;max-width:100%}
+  .codebox{display:flex;align-items:center;justify-content:center;border:1px dashed #c4cad4;border-radius:8px;background:#fff;padding:4px;height:54px}
   #codeImg{display:none;width:100%;height:100%;object-fit:contain}
   #codeImg[src]{display:block}
-  .sigbox2{display:flex;align-items:center;justify-content:center;height:48px;min-height:0;border:1px dashed #c4cad4;border-radius:8px;background:#fff;padding:8px}
+  .sigbox2{display:flex;align-items:center;justify-content:center;height:54px;min-height:0;border:1px dashed #c4cad4;border-radius:8px;background:#fff;padding:4px}
   #mySigImg{display:none;max-width:100%;max-height:42px}
   #mySigImg[src]{display:block}
   .sigbar{display:flex;justify-content:flex-start;align-items:center;margin-top:6px;gap:6px}
@@ -174,7 +178,7 @@
 
   /* ---------- PDF / Drucken ---------- */
   #printView{display:none}
-  /* Chef-/Admin-Format (Druck + PDF-Erzeugung) */
+  /* Abteilungsleiter-/Admin-Format (Druck + PDF-Erzeugung) */
     .bsheet{font-family:Calibri,"Segoe UI",Arial,sans-serif}
     .bsheet table{border-collapse:collapse;width:100%}
     .bsheet td,.bsheet th{border:1px solid #000;padding:1px 3px;font-size:7.6px;line-height:1.25}
@@ -233,13 +237,14 @@
     input,select,button{font-size:16px}
     input[type=time]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;text-align:left;line-height:24px}
     header{padding:8px 10px 10px;padding-top:calc(8px + env(safe-area-inset-top));box-shadow:0 2px 8px rgba(0,0,0,.06)}
-    .hme{font-size:17px;margin-bottom:6px}
+    .hme{font-size:17px;order:-1;width:100%;flex:none}
     .hrow{gap:6px}
     header .spacer{display:none}
     .chefbar,.htools,.status{width:100%}
     .htools select{flex:1;min-width:0;min-height:40px}
     .hbtns{flex-wrap:nowrap;gap:6px}
-    .ibtn{width:38px;height:40px;min-height:40px;flex:none}
+    .ibtn{width:34px;height:40px;min-height:40px;flex:none;border-radius:8px}
+    .hbtns{gap:4px!important}
     .ibtn svg{width:19px;height:19px}
     .htools{gap:6px}
     #roleLabel{display:none}
@@ -322,7 +327,7 @@
 <div id="waitView" class="center" hidden>
   <div class="card authbox">
     <h1>Fast geschafft</h1>
-    <p id="waitText">Dein Konto wurde erstellt. Der Chef muss es noch freigeben – danach kannst du loslegen.</p>
+    <p id="waitText">Dein Konto wurde erstellt. Der Abteilungsleiter muss es noch freigeben – danach kannst du loslegen.</p>
     <div class="actions" style="justify-content:flex-start">
       <button id="waitReload" class="primary">Erneut prüfen</button>
       <button id="waitLogout">Abmelden</button>
@@ -333,14 +338,13 @@
 <!-- ===================== App ===================== -->
 <div id="appView" hidden>
 <header>
-  <div class="hme"><span id="meName"></span><span class="badge" id="meRole" hidden></span></div>
   <div class="hrow">
     <div class="chefbar" id="chefBar" hidden>
-      <b id="roleLabel">Chef</b>
+      <b id="roleLabel">Abteilungsleiter</b>
       <select id="person" aria-label="Mitarbeiter"></select>
       <button id="btnTeam" type="button" class="ibtn" title="Team" aria-label="Team"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></button>
     </div>
-    <span class="spacer"></span>
+    <div class="hme"><span id="meName"></span><span class="badge" id="meRole" hidden></span></div>
     <span class="status" id="status"></span>
     <div class="htools">
       <select id="month" aria-label="Monat"></select>
@@ -397,7 +401,7 @@
       <input type="file" id="sigFile" accept="image/*" hidden>
     </div>
     <div class="card" id="mySigCard" hidden>
-      <h2>Meine Unterschrift (Chef)</h2>
+      <h2>Meine Unterschrift (Abteilungsleiter)</h2>
       <div class="sigbox2"><img id="mySigImg" alt="Meine Unterschrift"><span class="muted" id="mySigEmpty">Noch keine Unterschrift</span></div>
       <div class="sigbar">
         <button id="mySigUpload" type="button" class="primary">Bild hochladen</button>
@@ -474,7 +478,7 @@
 
 <dialog id="shiftDlg">
   <h2 id="shiftTitle">Schichten</h2>
-  <h3>Sätze &amp; Lohnarten (sehen nur Chefs und Admin)</h3>
+  <h3>Sätze &amp; Lohnarten (sehen nur Abteilungsleiter und Admin)</h3>
   <div class="rategrid" id="rateGrid"></div>
   <h3>Schichten</h3>
   <p class="muted">Diese Schichten sehen alle Personen der Abteilung. Die Uhrzeiten legt jede Person selbst in ihren Einstellungen fest.</p>
@@ -521,7 +525,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_vc-zRzrPtKE_PvZohrFp9Q_cwnl2a9d";
    rule: normal = Stunden − Soll | none = keine Überstunden | all = alles Überstunden
          absence = abwesend, zählt als Solltag (ohne Zeiten), keine Überstunden */
 const RULES = {normal:"Stunden − Soll", none:"Keine Überstunden", all:"Alles Überstunden", absence:"Abwesend (Solltag)"};
-/* kind = Zuschlag in der Chef-Ansicht, code = Lohnart */
+/* kind = Zuschlag in der Abteilungsleiter-Ansicht, code = Lohnart */
 const KINDS = {"":"–", night:"Nachtzuschlag", late:"Spät-Zuschlag", weekend:"Wochenend-Dienst",
                holiday:"Feiertag-Dienst", tripOver:"Reise mit Übernachtung", tripDay:"Reise ohne Übernachtung"};
 const DEFAULT_RATES = {night:40, sat:26.67, sun:15, holiday:0, tripOver:0, tripDay:0,
@@ -561,7 +565,7 @@ const isYear = v => !v.includes("-");
 const isWorkday = key => { const [y,m,d]=key.split("-").map(Number); const w=new Date(y,m-1,d).getDay(); return w>0&&w<6; };
 function showMe(){
   $("meName").textContent = fullName(me);
-  const r = me.role === "admin" ? "Admin" : me.role === "chef" ? "Chef" : "";
+  const r = me.role === "admin" ? "Admin" : me.role === "chef" ? "Abteilungsleiter" : "";
   $("meRole").textContent = r; $("meRole").hidden = !r;
   $("meRole").className = "badge " + (me.role === "admin" ? "admin" : "chef");
 }
@@ -578,11 +582,11 @@ const mergeSettings = raw => {
 const sb = (window.supabase && !SUPABASE_URL.includes("DEIN-PROJEKT") && !SUPABASE_ANON_KEY.includes("DEIN-ANON-KEY"))
   ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 let me = null;          // eigenes Profil
-let viewed = null;      // angezeigte Person (beim Chef wählbar)
+let viewed = null;      // angezeigte Person (beim Abteilungsleiter wählbar)
 let S = mergeSettings(); // Einstellungen der angezeigten Person
 let entries = {};       // "YYYY-MM-DD" → {shift,start,end,pStart,pEnd,note}
 let loadedFor = "";     // "userId|Jahr"
-let team = [];          // Chef: alle Profile
+let team = [];          // Abteilungsleiter: alle Profile
 let deps = [];          // Abteilungen
 async function loadDeps(){
   const {data, error} = await sb.from("departments").select("id,name,shifts").order("name");
@@ -594,7 +598,7 @@ async function loadChefs(){
   const {data, error} = await sb.from("department_chefs").select("*");
   dchefs = error ? [] : data;
 }
-let rates = {};         // department_id → Sätze (nur Chef/Admin sichtbar)
+let rates = {};         // department_id → Sätze (nur Abteilungsleiter/Admin sichtbar)
 let K = {...DEFAULT_RATES};
 async function loadRates(){
   if(!isBoss(me)) return;
@@ -654,7 +658,7 @@ $("signupForm").onsubmit = async ev => {
               emailRedirectTo: location.origin + location.pathname }
   });
   if(error) return authMsg(deMsg(error), true);
-  if(!data.session) authMsg("Fast fertig: Bitte den Bestätigungslink in deiner E-Mail öffnen. Danach muss der Chef dein Konto freigeben.");
+  if(!data.session) authMsg("Fast fertig: Bitte den Bestätigungslink in deiner E-Mail öffnen. Danach muss der Abteilungsleiter dein Konto freigeben.");
   else start();
 };
 $("forgot").onclick = async () => {
@@ -688,7 +692,7 @@ async function start(){
   if(!session) return showView("authView");
   const {data:prof, error} = await sb.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
   if(error){ showView("authView"); return authMsg(deMsg(error), true); }
-  if(!prof){ showView("waitView"); $("waitText").textContent = "Für dieses Konto gibt es kein Profil (evtl. vom Chef entfernt)."; return; }
+  if(!prof){ showView("waitView"); $("waitText").textContent = "Für dieses Konto gibt es kein Profil (evtl. vom Abteilungsleiter entfernt)."; return; }
   me = prof;
   if(!me.approved){ showView("waitView"); return; }
   showView("appView");
@@ -697,8 +701,8 @@ async function start(){
   $("chefBar").hidden = !isBoss(me);
   await loadChefs(); await loadRates();
   document.body.classList.toggle("boss", isBoss(me));
-  $("roleLabel").textContent = me.role === "admin" ? "Admin" : `Chef${chefDeps(me.id).length ? " · " + chefDeps(me.id).join(", ") : ""}`;
-  $("btnMail").hidden = !isBoss(me);          // E-Mail nur für Chef/Admin
+  $("roleLabel").textContent = me.role === "admin" ? "Admin" : `Abteilungsleiter${chefDeps(me.id).length ? " · " + chefDeps(me.id).join(", ") : ""}`;
+  $("btnMail").hidden = !isBoss(me);          // E-Mail nur für Abteilungsleiter/Admin
   $("btnStatus").hidden = !isBoss(me);
   $("mailFields").hidden = !isBoss(me);
   if(isBoss(me)) await loadTeam();
@@ -709,7 +713,7 @@ sb && sb.auth.onAuthStateChange((event) => {
   if(event === "PASSWORD_RECOVERY"){ $("pwMsg").hidden = true; $("pwDlg").showModal(); }
 });
 
-/* ---------- Chef: Team laden / Person wählen ---------- */
+/* ---------- Abteilungsleiter: Team laden / Person wählen ---------- */
 async function loadTeam(){
   const {data, error} = await sb.from("profiles").select("*").order("nachname");
   if(error) return setStatus(deMsg(error), true);
@@ -804,7 +808,7 @@ function overOf(key, e, st=S){
   return hoursOf(e, st) - (Number(st.soll)||0);
 }
 
-/* ---------- Chef-Ansicht: Werte pro Tag ---------- */
+/* ---------- Abteilungsleiter-Ansicht: Werte pro Tag ---------- */
 const toMin = t => { const [h,m] = t.split(":").map(Number); return h*60+m; };
 const ovl = (a1,a2,b1,b2) => Math.max(0, Math.min(a2,b2) - Math.max(a1,b1));
 function splitAt20(e){                       // gearbeitete Stunden vor / nach 20:00 (ohne Pause)
@@ -1044,7 +1048,7 @@ function showSignature(){
   $("sigEmpty").hidden = !!viewed.signature;
   const other = viewed.id !== me.id;
   $("sigTitle").textContent = other ? `Unterschrift – ${fullName(viewed)}` : "Unterschrift";
-  // Chef/Admin sieht bei anderen Personen zusätzlich die eigene Unterschrift
+  // Abteilungsleiter/Admin sieht bei anderen Personen zusätzlich die eigene Unterschrift
   $("mySigCard").hidden = !(isBoss(me) && other);
   if(me.signature) $("mySigImg").src = me.signature; else $("mySigImg").removeAttribute("src");
   $("mySigEmpty").hidden = !!me.signature;
@@ -1133,13 +1137,13 @@ async function renderTeam(){
   if(admin){
     await loadDeps(); await loadChefs();
     const candidates = team.filter(p=>p.approved && p.role!=="admin");
-    $("depTable").innerHTML = `<tr><th>Abteilung</th><th>Chefs</th><th class="num">Personen</th><th></th></tr>` + (deps.length ? deps.map(d => {
+    $("depTable").innerHTML = `<tr><th>Abteilung</th><th>Abteilungsleiter</th><th class="num">Personen</th><th></th></tr>` + (deps.length ? deps.map(d => {
       const members = team.filter(p=>p.department_id===d.id);
       const chefIds = dchefs.filter(c=>c.department_id===d.id).map(c=>c.user_id);
       const chips = chefIds.map(id => { const p = team.find(x=>x.id===id);
         return p ? `<span class="chip">${esc(fullName(p))}<button title="entfernen" data-rmchef="${d.id}|${id}">×</button></span>` : ""; }).join("");
       const add = candidates.filter(p=>!chefIds.includes(p.id));
-      const addSel = add.length ? `<select data-addchef="${d.id}"><option value="">+ Chef hinzufügen</option>${add.map(p=>`<option value="${p.id}">${esc(fullName(p))}</option>`).join("")}</select>` : "";
+      const addSel = add.length ? `<select data-addchef="${d.id}"><option value="">+ Abteilungsleiter hinzufügen</option>${add.map(p=>`<option value="${p.id}">${esc(fullName(p))}</option>`).join("")}</select>` : "";
       return `<tr><td><b>${esc(d.name)}</b></td><td style="white-space:normal">${chips}${addSel}</td><td class="num">${members.length}</td>
         <td><div class="acts"><button data-shifts="${d.id}">Schichten &amp; Sätze</button><button class="danger" data-depdel="${d.id}">Löschen</button></div></td></tr>`;
     }).join("") : `<tr><td colspan="4" class="muted">Noch keine Abteilungen.</td></tr>`);
@@ -1148,19 +1152,19 @@ async function renderTeam(){
     const self = p.id === me.id;
     const badge = !p.approved ? `<span class="badge wait">wartet</span>`
       : p.role==="admin" ? `<span class="badge admin">Admin</span>`
-      : p.role==="chef" ? `<span class="badge chef">Chef${chefDeps(p.id).length ? ": " + esc(chefDeps(p.id).join(", ")) : ""}</span>` : `<span class="badge">Mitarbeiter</span>`;
+      : p.role==="chef" ? `<span class="badge chef">Abteilungsleiter${chefDeps(p.id).length ? ": " + esc(chefDeps(p.id).join(", ")) : ""}</span>` : `<span class="badge">Mitarbeiter</span>`;
     const dep = admin                                   // Admin kann jedem (auch sich selbst) eine Abteilung geben
       ? `<select data-dep="${p.id}"><option value="">–</option>${deps.map(d=>`<option value="${d.id}"${d.id===p.department_id?" selected":""}>${esc(d.name)}</option>`).join("")}</select>`
       : esc(depName(p.department_id) || "–");
     const acts = (self || p.role==="admin") ? "" : [
       !p.approved ? `<button class="primary" data-approve="${p.id}">Freigeben</button>` : "",
-      admin && p.role==="chef" ? `<button data-unchef="${p.id}">Chef-Rechte entfernen</button>` : "",
-      (admin || p.role==="worker") ? `<button class="danger" data-del="${p.id}">Entfernen</button>` : ""].join("");   // Chef: nur Mitarbeiter
+      admin && p.role==="chef" ? `<button data-unchef="${p.id}">Abteilungsleiter-Rechte entfernen</button>` : "",
+      (admin || p.role==="worker") ? `<button class="danger" data-del="${p.id}">Entfernen</button>` : ""].join("");   // Abteilungsleiter: nur Mitarbeiter
     return `<tr><td>${esc(fullName(p))}${self?" (ich)":""}</td><td>${esc(p.email)}</td><td>${dep}</td><td>${badge}</td><td><div class="acts">${acts}</div></td></tr>`;
   }).join("");
 }
 
-// Chef einer Abteilung zuordnen / entfernen (Rolle wird automatisch angepasst)
+// Abteilungsleiter einer Abteilung zuordnen / entfernen (Rolle wird automatisch angepasst)
 async function addChef(depId, uid){
   let r = await sb.from("department_chefs").insert({department_id:depId, user_id:uid});
   if(!r.error){ const p = team.find(x=>x.id===uid); if(p && p.role==="worker") r = await sb.from("profiles").update({role:"chef"}).eq("id", uid); }
@@ -1178,7 +1182,7 @@ $("teamDlg").addEventListener("click", async ev => {
   if(b.dataset.approve) run = () => sb.from("profiles").update({approved:true}).eq("id", b.dataset.approve);
   if(b.dataset.rmchef){ const [d, u] = b.dataset.rmchef.split("|"); run = () => removeChef(d, u); }
   if(b.dataset.unchef){ const p = team.find(x=>x.id===b.dataset.unchef);
-    if(!confirm(`${fullName(p)}: alle Chef-Rechte entfernen?`)) return;
+    if(!confirm(`${fullName(p)}: alle Abteilungsleiter-Rechte entfernen?`)) return;
     run = async () => { let r = await sb.from("department_chefs").delete().eq("user_id", p.id);
       if(!r.error) r = await sb.from("profiles").update({role:"worker"}).eq("id", p.id); return r; }; }
   if(b.dataset.del){ const p = team.find(x=>x.id===b.dataset.del);
@@ -1235,7 +1239,7 @@ function openShiftEditor(depId){
     ["codeOver","Lohnart Überstunden"],["codeLate1","Lohnart Spät bis 20:00"],["codeLate2","Lohnart Spät ab 20:00"]];
   const adm = isAdmin(me);
   $("rateGrid").innerHTML = RATE_FIELDS.map(([k,l]) => `<label>${l}<input data-r="${k}" ${adm ? "" : "disabled"} ${k.startsWith("code") ? "" : `type="number" step="0.01" min="0" inputmode="decimal"`} value="${esc(r[k] ?? "")}"></label>`).join("");
-  $("rateGrid").previousElementSibling.textContent = adm ? "Sätze & Lohnarten (sehen nur Chefs und Admin)" : "Sätze & Lohnarten (ändert nur der Admin)";
+  $("rateGrid").previousElementSibling.textContent = adm ? "Sätze & Lohnarten (sehen nur Abteilungsleiter und Admin)" : "Sätze & Lohnarten (ändert nur der Admin)";
   $("shiftDlg").showModal();
 }
 $("shiftAdd").onclick = () => { $("shiftGrid").insertAdjacentHTML("beforeend", shiftRow()); $("shiftGrid").querySelector(".shrow:last-child [data-k=name]").focus(); };
@@ -1289,7 +1293,7 @@ function buildPrint(){
   $("printView").innerHTML = html;
 }
 
-/* ---------- PDF für Chef/Admin: Spesenkarte im Firmenformat (A4 quer) ---------- */
+/* ---------- PDF für Abteilungsleiter/Admin: Spesenkarte im Firmenformat (A4 quer) ---------- */
 const DAYS_LONG = ["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
 function buildBossPrint(target = $("printView")){
   const v = $("month").value, dep = depName(viewed.department_id);
@@ -1371,7 +1375,7 @@ function printCurrent(){
   setTimeout(() => window.print(), 50);
 }
 
-/* ---------- Chef/Admin: PDFs für alle Mitarbeiter (ZIP) ---------- */
+/* ---------- Abteilungsleiter/Admin: PDFs für alle Mitarbeiter (ZIP) ---------- */
 const pdfTeam = () => team.filter(p => p.approved && p.id !== me.id);
 function loadScript(src){
   return new Promise((ok, fail) => { const t = document.createElement("script"); t.src = src; t.onload = ok; t.onerror = fail; document.head.appendChild(t); });
@@ -1445,7 +1449,7 @@ async function markSent(uid, v){
   if(error) setStatus("Kontrolle nicht gespeichert: " + deMsg(error), true);
   else if($("statusDlg").open) renderStatus();
 }
-// Live: Änderungen (auch von anderen Chefs/Geräten) sofort anzeigen
+// Live: Änderungen (auch von anderen Abteilungsleiter/Geräten) sofort anzeigen
 let statusChannel = null, statusPoll = null;
 function watchStatus(on){
   if(on){
