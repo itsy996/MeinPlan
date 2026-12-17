@@ -509,11 +509,6 @@
   <h3>Meine Schicht-Zeiten</h3>
   <p class="muted">Werden beim Auswählen der Schicht automatisch eingetragen. Leer lassen = nichts eintragen.</p>
   <div class="grid" id="settingsGrid"></div>
-  <div id="localImport" hidden>
-    <h3>Alte Daten übernehmen</h3>
-    <p class="muted" id="localInfo"></p>
-    <button id="btnLocalImport" type="button">Daten aus diesem Browser hochladen</button>
-  </div>
   <div class="actions">
     <button id="dlgCancel">Abbrechen</button>
     <button id="dlgSave" class="primary">Speichern</button>
@@ -605,7 +600,6 @@ const YEARS = [2026, 2027];
 const TIME_FIELDS = ["start","end","pStart","pEnd"];
 const TIME_LABELS = {start:"Beginn",end:"Ende",pStart:"Pause von",pEnd:"Pause bis"};
 const XL_HEAD = ["Datum","Tag","Schicht","Beginn","Ende","Pause von","Pause bis","Stunden","Überstunden","Bemerkung"];
-const LOCAL_KEY = "arbeitszeit_v1";          // Daten der alten Version (nur Browser)
 const DEFAULT_MAIL_TO = "Detlef.Hartmann@diebel-spedition.de";
 const DEFAULT_SETTINGS = {
   soll: 8, mailTo: DEFAULT_MAIL_TO, mailCc: ""
@@ -1048,7 +1042,6 @@ $("btnClear").onclick = async () => {
 /* =====================================================================
    EINSTELLUNGEN
    ===================================================================== */
-function localData(){ try{ const d = JSON.parse(localStorage.getItem(LOCAL_KEY)); return d && d.entries ? d : null; }catch(e){ return null; } }
 
 $("btnSettings").onclick = () => {
   $("setTitle").textContent = "Einstellungen" + (viewed.id!==me.id ? ` – ${fullName(viewed)}` : "");
@@ -1063,9 +1056,6 @@ $("btnSettings").onclick = () => {
       return `<div class="srow"><span class="sname">${esc(x.name)}</span>` +
         TIME_FIELDS.map(f=>`<label class="sl"><span>${TIME_LABELS[f]}</span><input type="time" data-s="${esc(x.name)}" data-k="${f}" value="${c[f]||""}"></label>`).join("") +
         `</div>`; }).join("");
-  const ld = viewed.id === me.id ? localData() : null;
-  $("localImport").hidden = !ld;
-  if(ld) $("localInfo").textContent = `In diesem Browser sind noch ${Object.keys(ld.entries).length} Tage aus der alten Version gespeichert. Mit einem Klick werden sie in dein Konto übernommen (inkl. Einstellungen und Unterschrift).`;
   $("dlg").showModal();
 };
 $("dlgCancel").onclick = () => $("dlg").close();
@@ -1083,27 +1073,6 @@ $("dlgSave").onclick = async () => {
   showMe(); render();
 };
 
-// Alte Browser-Daten ins Konto hochladen
-$("btnLocalImport").onclick = async () => {
-  const ld = localData(); if(!ld) return;
-  if(!confirm("Alte Daten hochladen? Gleiche Tage in deinem Konto werden überschrieben.")) return;
-  $("btnLocalImport").disabled = true; setStatus("Lädt hoch …");
-  const rows = Object.entries(ld.entries).filter(([,e])=>!isEmpty(e)).map(([day,e])=>toRow(me.id, day, e));
-  for(let i=0; i<rows.length; i+=500){
-    const {error} = await sb.from("entries").upsert(rows.slice(i,i+500));
-    if(error){ $("btnLocalImport").disabled = false; return setStatus("Fehler: " + deMsg(error), true); }
-  }
-  const old = ld.settings || {}, fields = {};
-  fields.settings = Object.assign({}, S, {soll: old.soll ?? S.soll, shifts: Object.assign({}, S.shifts, old.shifts || {}),
-    mailTo: old.mailTo || S.mailTo, mailCc: old.mailCc || S.mailCc, sigSize: ld.sigSize || S.sigSize});
-  if(ld.signature) fields.signature = ld.signature;
-  if(ld.vorname && !me.vorname) fields.vorname = ld.vorname;
-  if(ld.nachname && !me.nachname) fields.nachname = ld.nachname;
-  await saveProfile(fields);
-  try{ localStorage.setItem(LOCAL_KEY + "_hochgeladen", localStorage.getItem(LOCAL_KEY)); localStorage.removeItem(LOCAL_KEY); }catch(e){}
-  $("dlg").close(); setStatus(`${rows.length} Tage übernommen ✓`);
-  await selectPerson(me.id);
-};
 
 /* =====================================================================
    UNTERSCHRIFT (Bild)
