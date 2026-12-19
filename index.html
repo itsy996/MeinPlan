@@ -249,6 +249,7 @@
   .plantbl .pkw{position:sticky;left:30px;z-index:1;width:36px;min-width:36px;max-width:36px;padding:0;background:#f8fafc;color:var(--muted);font-weight:700;font-size:12px}
   .plantbl .pday{position:sticky;left:66px;z-index:1;text-align:left;padding:3px 10px;white-space:nowrap;font-weight:400;background:#fff}
   .plantbl thead .pmon,.plantbl thead .pkw,.plantbl thead .pday{z-index:3;padding:7px 4px}
+  .plantbl thead .pmon{font-size:10px;padding:7px 0}
   .plantbl thead .pday{padding:7px 10px}
   .plantbl .pday b{display:inline-block;width:22px;color:var(--muted);font-weight:600}
   .plantbl tr.wk > *{border-top:2px solid #cbd5e1}
@@ -302,7 +303,14 @@
   #planEdit{max-height:55vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px;background:#fafcfe}
   #planEdit h3{margin:0 0 4px}
   #planEdit .acts{display:flex;gap:8px;flex-wrap:wrap}
-  .perow{display:grid;grid-template-columns:70px minmax(0,1fr) 54px auto;gap:8px;align-items:center;margin:6px 0}
+  .perow{display:grid;grid-template-columns:70px minmax(0,1fr) 200px 54px auto;gap:8px;align-items:center;margin:6px 0}
+  .perow.pehead{font-size:12px;color:var(--muted);margin-bottom:0}
+  .perow select{min-height:38px}
+  @media (max-width:700px){
+    .perow{grid-template-columns:56px minmax(0,1fr) 46px auto}
+    .perow select{grid-column:1/4;grid-row:2}
+    .perow.pehead{display:none}
+  }
   .perow input[data-k=abbr]{text-align:center;font-weight:700;text-transform:uppercase}
   .perow input[type=color]{width:54px;height:38px;padding:2px;border-radius:8px}
   .perow button{min-height:38px}
@@ -1566,7 +1574,22 @@ const DEFAULT_PLAN_SHIFTS = [
   {name:"Frühschicht", abbr:"F", color:"#fef08a"}, {name:"Spätschicht", abbr:"S", color:"#fed7aa"},
   {name:"Nachtschicht", abbr:"N", color:"#1e3a8a"}, {name:"Wochenende Dienst", abbr:"W", color:"#e9d5ff"},
   {name:"Frei", abbr:"X", color:"#f3f4f6"}, {name:"Urlaub", abbr:"U", color:"#bbf7d0"},
+  {name:"Halber Urlaubstag", abbr:"HU", color:"#dcfce7"},
   {name:"Krank", abbr:"K", color:"#fecaca"}, {name:"Feiertag", abbr:"FT", color:"#fbcfe8"}];
+// Wo zählt eine Plan-Schicht in der Übersicht?
+const PLAN_COUNTS = [["F","Frühschicht"],["S","Spätschicht"],["N","Nachtschicht"],["work","Sonstige Arbeit"],
+  ["u","Urlaub (1 Tag)"],["hu","Urlaub (½ Tag)"],["off","Nicht zählen (frei/krank)"]];
+function planCountOf(s){
+  if(s && s.count) return s.count;
+  const n = (s && s.name) || "";
+  if(/halb|½|^hu$/i.test(n) && /urlaub/i.test(n) || (s && /^hu$/i.test(s.abbr||""))) return "hu";
+  if(/urlaub/i.test(n)) return "u";
+  if(/frei|krank|feiertag|abbau|^x$/i.test(n)) return "off";
+  if(/früh/i.test(n)) return "F";
+  if(/spät/i.test(n)) return "S";
+  if(/nacht/i.test(n)) return "N";
+  return "work";
+}
 // Schriftfarbe passend zur Hintergrundfarbe
 function inkFor(hex){
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || ""); if(!m) return "#111827";
@@ -1672,7 +1695,7 @@ function renderPlan(){
     + `<button type="button" data-brush="" class="${planBrush===""?"on":""}"><b style="background:#fff;border:1px dashed #9ca3af">⌫</b>Leeren</button>`
     + `<span class="phint">${planBrush===null ? "Schicht wählen, dann Felder antippen." : "Felder antippen zum Eintragen."}</span>`;
   const t = new Date(), todayKey = `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`, HOL = holidaysOf(planDep);
-  let head = `<thead><tr><th class="pmon"></th><th class="pkw">KW</th><th class="pday">Datum</th>`;
+  let head = `<thead><tr><th class="pmon" title="Monat">Mon.</th><th class="pkw">KW</th><th class="pday">Datum</th>`;
   for(const p of planMembers){
     const full = `${p.vorname||""} ${p.nachname||""}`.trim(), short = `${p.vorname||""} ${(p.nachname||"").charAt(0)}.`.trim();
     head += `<th class="pname${p.id===me.id?" mine":""}" title="${esc(full)}"><span class="pfull">${esc(full)}</span><span class="pshort">${esc(short)}</span></th>`;
@@ -1703,14 +1726,14 @@ function renderPlan(){
     }
     return `<td class="psv" data-su="${p.id}" data-sk="${k}"></td>`;
   }).join("") + `</tr>`;
-  const sumHtml = n ? sumRow("we","WE <small>Wochenend-Einsätze</small>")
-    + sumRow("u","U <small>Urlaubstage geplant</small>")
-    + sumRow("entitlement","Urlaubsanspruch " + planY)
+  const sumHtml = n ? sumRow("entitlement","Urlaubsanspruch " + planY)
     + sumRow("carryover","Resturlaub " + (planY-1))
     + sumRow("left","Noch planbar","pleft")
     + sumRow("F","Frühschicht","pgap")
     + sumRow("S","Spätschicht")
-    + sumRow("N","Nachtschicht","pend") : "";
+    + sumRow("N","Nachtschicht")
+    + sumRow("we","WE <small>Wochenenden (Tage ÷ 2)</small>","pgap")
+    + sumRow("u","U <small>Urlaubstage (HU = ½)</small>","pend") : "";
   body = sumHtml + body;
   const wrap = document.querySelector(".planwrap"), keepX = wrap.scrollLeft, keepY = wrap.scrollTop;
   $("planTbl").innerHTML = head + `<tbody>${n ? body : `<tr><td class="muted" style="padding:12px">Noch keine Personen in dieser Abteilung.</td></tr>`}</tbody>`;
@@ -1718,16 +1741,18 @@ function renderPlan(){
   planMembers.forEach(p => updatePlanSum(p.id));
 }
 // Zählen pro Person für das angezeigte Jahr
-const PLAN_OFF = /frei|urlaub|krank|feiertag|abbau|^x$/i;
 function updatePlanSum(uid){
-  const c = {we:0, u:0, F:0, S:0, N:0}, pre = uid + "|" + planY + "-";
+  const c = {we:0, u:0, F:0, S:0, N:0}, pre = uid + "|" + planY + "-", HOL = holidaysOf(planDep), cnt = {};
+  for(const s of planShifts()) cnt[s.name] = planCountOf(s);
+  let weDays = 0;
   for(const [k, v] of Object.entries(plan)){
     if(!k.startsWith(pre) || !v) continue;
-    const day = k.slice(uid.length + 1), wd = new Date(day + "T12:00").getDay();
-    if(/urlaub/i.test(v)) c.u++;
-    if((wd === 0 || wd === 6) && !PLAN_OFF.test(v)) c.we++;
-    if(/früh/i.test(v)) c.F++; else if(/spät/i.test(v)) c.S++; else if(/nacht/i.test(v)) c.N++;
+    const day = k.slice(uid.length + 1), wd = new Date(day + "T12:00").getDay(), t = cnt[v] || planCountOf({name:v});
+    if(t === "u") c.u += 1; else if(t === "hu") c.u += 0.5;
+    if(t === "F" || t === "S" || t === "N") c[t]++;
+    if((t === "F" || t === "S" || t === "N" || t === "work") && (wd === 0 || wd === 6 || HOL[day])) weDays++;
   }
+  c.we = weDays / 2;
   const vac = planVac[uid] || {}, has = vac.entitlement != null || vac.carryover != null;
   c.left = has ? (Number(vac.entitlement || 0) + Number(vac.carryover || 0) - c.u) : "";
   for(const td of $("planTbl").querySelectorAll(`td[data-su="${uid}"]`)){
@@ -1785,11 +1810,13 @@ $("planTbl").addEventListener("click", ev => {
 // Plan-Schichten bearbeiten (Abteilungsleiter der Abteilung / Admin)
 const peRow = (s = {}) => `<div class="perow"><input data-k="abbr" maxlength="3" placeholder="Kürzel" value="${esc(s.abbr||"")}">
   <input data-k="name" placeholder="Name, z. B. Frühschicht" value="${esc(s.name||"")}">
+  <select data-k="count" title="Zählt in der Übersicht als">${PLAN_COUNTS.map(([v,l]) => `<option value="${v}"${(s.count||"work")===v?" selected":""}>${l}</option>`).join("")}</select>
   <input type="color" data-k="color" value="${esc(s.color || "#e5e7eb")}"><button type="button" class="danger" data-perm title="Entfernen">✕</button></div>`;
 $("planEditBtn").onclick = () => {
   $("planHol").hidden = true;
   const ab = planAbbrs(planShifts());
-  $("planEditRows").innerHTML = planShifts().map(s => peRow({name:s.name, abbr:ab[s.name], color:s.color || planColor(s)[0]})).join("");
+  $("planEditRows").innerHTML = `<div class="perow pehead"><span>Kürzel</span><span>Name</span><span>Zählt als</span><span>Farbe</span><span></span></div>`
+    + planShifts().map(s => peRow({name:s.name, abbr:ab[s.name], color:s.color || planColor(s)[0], count:planCountOf(s)})).join("");
   $("planEdit").hidden = false;
 };
 $("planEditRows").addEventListener("click", ev => { const b = ev.target.closest("[data-perm]"); if(b) b.closest(".perow").remove(); });
@@ -1797,11 +1824,11 @@ $("planEditAdd").onclick = () => { $("planEditRows").insertAdjacentHTML("beforee
 $("planEditCancel").onclick = () => { $("planEdit").hidden = true; };
 $("planEditSave").onclick = async () => {
   const list = [], seen = new Set();
-  for(const r of $("planEditRows").querySelectorAll(".perow")){
+  for(const r of $("planEditRows").querySelectorAll(".perow:not(.pehead)")){
     const name = r.querySelector("[data-k=name]").value.trim(), abbr = r.querySelector("[data-k=abbr]").value.trim().toUpperCase();
     if(!name) continue;
     if(seen.has(name)) return alert(`„${name}“ kommt doppelt vor.`);
-    seen.add(name); list.push({name, abbr: abbr || name.slice(0,2).toUpperCase(), color: r.querySelector("[data-k=color]").value});
+    seen.add(name); list.push({name, abbr: abbr || name.slice(0,2).toUpperCase(), color: r.querySelector("[data-k=color]").value, count: r.querySelector("[data-k=count]").value});
   }
   if(!list.length) return alert("Mindestens eine Schicht eintragen.");
   $("planEditSave").disabled = true;
