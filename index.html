@@ -221,6 +221,11 @@
   @media (max-width:700px){ .holrow{grid-template-columns:minmax(0,1fr) auto} .holrow input[data-k=name]{grid-column:1/2} .holrow button{grid-row:1/3;grid-column:2} }
 
   /* ---------- Arbeitsplan ---------- */
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+  .seg[hidden]{display:none}
+  .seg button{border:0;border-radius:0;min-height:36px;padding:4px 14px;background:#fff;font-weight:600;color:var(--muted)}
+  .seg button + button{border-left:1px solid var(--line)}
+  .seg button.on{background:var(--blue);color:#fff}
   dialog#planDlg{width:100vw;max-width:none;height:100vh;height:100dvh;max-height:none;margin:0;border:0;border-radius:0;padding:0;overflow:hidden;background:var(--bg,#f4f6f8)}
   dialog#planDlg[open]{display:flex;flex-direction:column}
   dialog#planDlg::backdrop{background:#fff}
@@ -699,6 +704,7 @@
     <select id="planDep"></select><b id="planDepName"></b>
     <div class="pnav"><button type="button" id="planPrev" aria-label="Vorheriger Monat">‹</button><span id="planMon" class="pmon"></span><button type="button" id="planNext" aria-label="Nächster Monat">›</button></div>
     <span id="planMsg" class="muted"></span>
+    <div class="seg" id="planView" hidden><button type="button" data-v="me">Mein Plan</button><button type="button" data-v="all">Alle</button></div>
     <button type="button" id="planEditBtn" hidden>Plan-Schichten bearbeiten</button>
     <button type="button" id="planHolBtn" hidden>Feiertage</button>
   </div>
@@ -1619,6 +1625,7 @@ const PLAN_ABBR = {"Frühschicht":"F","Spätschicht":"S","Nachtschicht":"N","Nac
   "Geschäftsreise ohne Übernachtung":"G","Krank":"K","Feiertag Dienst":"FD","Training":"TR","Feiertag":"FT","Ü-Abbau":"ÜA",
   "zusätzliche Schicht":"Z","Sonstiges":"SO"};
 let planVac = {}; // user_id → {entitlement, carryover}
+let planOnlyMe = false; try{ planOnlyMe = localStorage.getItem("az_planView") === "me"; }catch(e){}
 let planDep = null, planY = 0, planM = 0, planBrush = null, plan = {}, planMembers = [], planQueue = new Map(), planTimer = null;
 const planShifts = () => { const d = deps.find(x=>x.id===planDep); return d && d.plan_shifts && d.plan_shifts.length ? d.plan_shifts : DEFAULT_PLAN_SHIFTS; };
 const canEditPlanShifts = () => isAdmin(me) || dchefs.some(c => c.department_id===planDep && c.user_id===me.id);
@@ -1674,6 +1681,12 @@ window.addEventListener("popstate", () => { if($("planDlg").open) closePlan(); }
 $("planDlg").addEventListener("close", () => { flushPlan(); if(history.state && history.state.plan) history.back(); });
 $("planDep").onchange = async () => { await flushPlan(); planDep = $("planDep").value; planBrush = null; await loadPlan(); };
 $("planPrev").onclick = () => movePlan(-1);
+$("planView").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-v]"); if(!b) return;
+  planOnlyMe = b.dataset.v === "me";
+  try{ localStorage.setItem("az_planView", planOnlyMe ? "me" : "all"); }catch(e){}
+  renderPlan(); planScrollToday();
+});
 $("planNext").onclick = () => movePlan(1);
 async function movePlan(step){
   await flushPlan();
@@ -1707,6 +1720,10 @@ async function loadPlan(){
 }
 // Tage untereinander (ganzes Jahr), Personen nebeneinander
 function renderPlan(){
+  const amMember = planMembers.some(p => p.id === me.id);
+  $("planView").hidden = !amMember;
+  for(const b of $("planView").querySelectorAll("button")) b.classList.toggle("on", b.dataset.v === (planOnlyMe && amMember ? "me" : "all"));
+  const shown = planOnlyMe && amMember ? planMembers.filter(p => p.id === me.id) : planMembers;
   const list = planShifts(), ab = planAbbrs(list), col = {};
   for(const s of list) col[s.name] = planColor(s);
   $("planPal").innerHTML = list.map(s => { const [bg, fg] = col[s.name];
@@ -1715,12 +1732,12 @@ function renderPlan(){
     + `<span class="phint">${planBrush===null ? "Schicht wählen, dann Felder antippen." : "Felder antippen zum Eintragen."}</span>`;
   const t = new Date(), todayKey = `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`, HOL = holidaysOf(planDep);
   let head = `<thead><tr><th class="pcorner" colspan="3"></th>`;
-  for(const p of planMembers){
+  for(const p of shown){
     const full = `${p.vorname||""} ${p.nachname||""}`.trim(), short = `${p.vorname||""} ${(p.nachname||"").charAt(0)}.`.trim();
     head += `<th class="pname${p.id===me.id?" mine":""}" title="${esc(full)}"><span class="pfull">${esc(full)}</span><span class="pshort">${esc(short)}</span></th>`;
   }
   head += `<th class="pcblank pc1" colspan="${DAY_COLS.length}"></th></tr></thead>`;
-  const n = planMembers.length, cm = planCountMap(), dc = DAY_COLS.length;
+  const n = shown.length, cm = planCountMap(), dc = DAY_COLS.length;
   let body = "";
   for(let m=1; m<=12; m++){
     const last = new Date(planY, m, 0).getDate();
@@ -1732,14 +1749,14 @@ function renderPlan(){
       if(kwStart){ let span = 1; while(d + span <= last && new Date(planY, m-1, d + span).getDay() !== 1) span++;
         tr += `<th class="pkw" rowspan="${span}">${kw}</th>`; }
       tr += `<th class="pday"${hol?` title="${esc(hol)}"`:""}><b>${DAYS[wd]}</b> ${pad(d)}.${pad(m)}.${hol?`<span class="pholn">${esc(hol)}</span>`:""}</th>`;
-      for(const p of planMembers) tr += planCell(p.id, key, plan[p.id + "|" + key], we, ab, col, hol);
+      for(const p of shown) tr += planCell(p.id, key, plan[p.id + "|" + key], we, ab, col, hol);
       tr += dayCells(key, dayCounts(key, cm, we || !!hol), we || !!hol);
       body += tr + `</tr>`;
     }
   }
   // Zusammenfassung unter den Namen
   const canVac = canEditPlanShifts();
-  const sumRow = (k, label, cls = "") => `<tr class="psum ${cls}"><th class="psl" colspan="3">${label}</th>` + planMembers.map(p => {
+  const sumRow = (k, label, cls = "") => `<tr class="psum ${cls}"><th class="psl" colspan="3">${label}</th>` + shown.map(p => {
     if(k === "entitlement" || k === "carryover"){
       const v = (planVac[p.id] || {})[k];
       return `<td class="psv"><input class="psin" type="text" inputmode="decimal" data-u="${p.id}" data-k="${k}" value="${v == null ? "" : String(v).replace(".", ",")}"${canVac ? "" : " disabled"}></td>`;
@@ -1754,13 +1771,13 @@ function renderPlan(){
     + sumRow("F","Frühschicht","pgap")
     + sumRow("S","Spätschicht")
     + sumRow("N","Nachtschicht")
-    + `<tr class="plabels"><th class="pmon" title="Monat">Mon.</th><th class="pkw">KW</th><th class="pday">Datum</th>${planMembers.map(()=>"<td></td>").join("")}${DAY_COLS.map(([k, l], i) => `<th class="pcnth${i===0?" pc1":""}" title="Anzahl Personen pro Tag: ${l}">${k}</th>`).join("")}</tr>` : "";
+    + `<tr class="plabels"><th class="pmon" title="Monat">Mon.</th><th class="pkw">KW</th><th class="pday">Datum</th>${shown.map(()=>"<td></td>").join("")}${DAY_COLS.map(([k, l], i) => `<th class="pcnth${i===0?" pc1":""}" title="Anzahl Personen pro Tag: ${l}">${k}</th>`).join("")}</tr>` : "";
   head = head.replace("</thead>", sumHtml + "</thead>");
   const wrap = document.querySelector(".planwrap"), keepX = wrap.scrollLeft, keepY = wrap.scrollTop;
   $("planTbl").innerHTML = head + `<tbody>${n ? body : `<tr><td class="muted" style="padding:12px">Noch keine Personen in dieser Abteilung.</td></tr>`}</tbody>`;
   stickPlanHead();
   wrap.scrollLeft = keepX; wrap.scrollTop = keepY;
-  planMembers.forEach(p => updatePlanSum(p.id));
+  shown.forEach(p => updatePlanSum(p.id));
 }
 // Kopfbereich (Namen + Übersicht + Mon./KW/Datum) bleibt beim Scrollen oben stehen
 function stickPlanHead(){
