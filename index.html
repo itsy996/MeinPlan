@@ -264,6 +264,11 @@
   .plantbl td.pc:hover{box-shadow:inset 0 0 0 2px var(--blue)}
   .plantbl thead th.mine{background:#e3f4fc;color:#0a6e99}
   .plantbl .pshort{display:none}
+  .plantbl .pcnth{min-width:34px;color:#334155}
+  .plantbl td.pcnt{min-width:34px;padding:0 6px;font-size:12px;font-weight:700;color:#334155;background:#f8fafc}
+  .plantbl tr.we td.pcnt,.plantbl tr.hol td.pcnt{background:#eef3f8}
+  .plantbl .pc1{border-left:3px solid #94a3b8}
+  .plantbl td.pcblank{background:#f8fafc}
   .plantbl tr.psum > *{background:#fbfcfd;height:28px;font-size:12px}
   .plantbl .psl{position:sticky;left:0;z-index:1;text-align:left;padding:3px 10px;font-weight:700;white-space:nowrap}
   .plantbl .psl small{font-weight:400;color:var(--muted);margin-left:4px}
@@ -1585,13 +1590,14 @@ const DEFAULT_PLAN_SHIFTS = [
   {name:"Krank", abbr:"K", color:"#fecaca"}, {name:"Feiertag", abbr:"FT", color:"#fbcfe8"}];
 // Wo zählt eine Plan-Schicht in der Übersicht?
 const PLAN_COUNTS = [["F","Frühschicht"],["S","Spätschicht"],["N","Nachtschicht"],["work","Sonstige Arbeit"],
-  ["u","Urlaub (1 Tag)"],["hu","Urlaub (½ Tag)"],["off","Nicht zählen (frei/krank)"]];
+  ["u","Urlaub (1 Tag)"],["hu","Urlaub (½ Tag)"],["k","Krank"],["off","Nicht zählen (frei)"]];
 function planCountOf(s){
   if(s && s.count) return s.count;
   const n = (s && s.name) || "";
   if(/halb|½|^hu$/i.test(n) && /urlaub/i.test(n) || (s && /^hu$/i.test(s.abbr||""))) return "hu";
   if(/urlaub/i.test(n)) return "u";
-  if(/frei|krank|feiertag|abbau|^x$/i.test(n)) return "off";
+  if(/krank/i.test(n)) return "k";
+  if(/frei|feiertag|abbau|^x$/i.test(n)) return "off";
   if(/früh/i.test(n)) return "F";
   if(/spät/i.test(n)) return "S";
   if(/nacht/i.test(n)) return "N";
@@ -1707,8 +1713,9 @@ function renderPlan(){
     const full = `${p.vorname||""} ${p.nachname||""}`.trim(), short = `${p.vorname||""} ${(p.nachname||"").charAt(0)}.`.trim();
     head += `<th class="pname${p.id===me.id?" mine":""}" title="${esc(full)}"><span class="pfull">${esc(full)}</span><span class="pshort">${esc(short)}</span></th>`;
   }
+  head += DAY_COLS.map(([k, l], i) => `<th class="pcnth${i===0?" pc1":""}" title="Anzahl Personen pro Tag: ${l}">${k}</th>`).join("");
   head += `</tr></thead>`;
-  const n = planMembers.length;
+  const n = planMembers.length, cm = planCountMap(), dc = DAY_COLS.length;
   let body = "";
   for(let m=1; m<=12; m++){
     const last = new Date(planY, m, 0).getDate();
@@ -1721,6 +1728,7 @@ function renderPlan(){
         tr += `<th class="pkw" rowspan="${span}">${kw}</th>`; }
       tr += `<th class="pday"${hol?` title="${esc(hol)}"`:""}><b>${DAYS[wd]}</b> ${pad(d)}.${pad(m)}.${hol?`<span class="pholn">${esc(hol)}</span>`:""}</th>`;
       for(const p of planMembers) tr += planCell(p.id, key, plan[p.id + "|" + key], we, ab, col, hol);
+      tr += dayCells(key, dayCounts(key, cm, we || !!hol));
       body += tr + `</tr>`;
     }
   }
@@ -1732,7 +1740,7 @@ function renderPlan(){
       return `<td class="psv"><input class="psin" type="text" inputmode="decimal" data-u="${p.id}" data-k="${k}" value="${v == null ? "" : String(v).replace(".", ",")}"${canVac ? "" : " disabled"}></td>`;
     }
     return `<td class="psv" data-su="${p.id}" data-sk="${k}"></td>`;
-  }).join("") + `</tr>`;
+  }).join("") + `<td class="pcblank pc1" colspan="${dc}"></td></tr>`;
   const sumHtml = n ? sumRow("we","WE <small>Wochenenden</small>")
     + sumRow("u","U <small>Urlaubstage</small>")
     + sumRow("entitlement","Urlaubsanspruch " + planY,"pgap")
@@ -1741,7 +1749,7 @@ function renderPlan(){
     + sumRow("F","Frühschicht","pgap")
     + sumRow("S","Spätschicht")
     + sumRow("N","Nachtschicht")
-    + `<tr class="plabels"><th class="pmon" title="Monat">Mon.</th><th class="pkw">KW</th><th class="pday">Datum</th>${planMembers.map(()=>"<td></td>").join("")}</tr>` : "";
+    + `<tr class="plabels"><th class="pmon" title="Monat">Mon.</th><th class="pkw">KW</th><th class="pday">Datum</th>${planMembers.map(()=>"<td></td>").join("")}<td class="pcblank pc1" colspan="${dc}"></td></tr>` : "";
   head = head.replace("</thead>", sumHtml + "</thead>");
   const wrap = document.querySelector(".planwrap"), keepX = wrap.scrollLeft, keepY = wrap.scrollTop;
   $("planTbl").innerHTML = head + `<tbody>${n ? body : `<tr><td class="muted" style="padding:12px">Noch keine Personen in dieser Abteilung.</td></tr>`}</tbody>`;
@@ -1757,6 +1765,26 @@ function stickPlanHead(){
 }
 window.addEventListener("resize", () => { if($("planDlg").open) stickPlanHead(); });
 // Zählen pro Person für das angezeigte Jahr
+// Pro Tag: wie viele Personen in F/S/N, Urlaub, Krank, WE (Arbeit am Wochenende/Feiertag)
+const DAY_COLS = [["F","Früh"],["S","Spät"],["N","Nacht"],["U","Urlaub"],["K","Krank"],["WE","WE"]];
+function planCountMap(){ const m = {}; for(const s of planShifts()) m[s.name] = planCountOf(s); return m; }
+function dayCounts(key, cm, weDay){
+  const c = {F:0, S:0, N:0, U:0, K:0, WE:0};
+  for(const p of planMembers){
+    const v = plan[p.id + "|" + key]; if(!v) continue;
+    const t = cm[v] || planCountOf({name:v});
+    if(t === "F" || t === "S" || t === "N") c[t]++;
+    if(t === "u") c.U += 1; else if(t === "hu") c.U += 0.5;
+    if(t === "k" || (t === "off" && /krank/i.test(v))) c.K++;
+    if(weDay && (t === "F" || t === "S" || t === "N" || t === "work")) c.WE++;
+  }
+  return c;
+}
+const dayCells = (key, c) => DAY_COLS.map(([k], i) => `<td class="pcnt${i===0?" pc1":""}" data-cd="${key}" data-ck="${k}">${c[k] ? String(c[k]).replace(".", ",") : ""}</td>`).join("");
+function updateDayCounts(key){
+  const wd = new Date(key + "T12:00").getDay(), c = dayCounts(key, planCountMap(), wd===0 || wd===6 || !!holidaysOf(planDep)[key]);
+  for(const td of $("planTbl").querySelectorAll(`td[data-cd="${key}"]`)){ const v = c[td.dataset.ck]; td.textContent = v ? String(v).replace(".", ",") : ""; }
+}
 function updatePlanSum(uid){
   const c = {we:0, u:0, F:0, S:0, N:0}, pre = uid + "|" + planY + "-", HOL = holidaysOf(planDep), cnt = {};
   for(const s of planShifts()) cnt[s.name] = planCountOf(s);
@@ -1819,7 +1847,7 @@ $("planTbl").addEventListener("click", ev => {
   const list = planShifts(), ab = planAbbrs(list), col = {}; for(const s of list) col[s.name] = planColor(s);
   const wd = new Date(td.dataset.d + "T12:00").getDay();
   td.outerHTML = planCell(td.dataset.u, td.dataset.d, nv, wd===0||wd===6, ab, col, holidaysOf(planDep)[td.dataset.d]);
-  planQueue.set(k, nv); updatePlanSum(td.dataset.u);
+  planQueue.set(k, nv); updatePlanSum(td.dataset.u); updateDayCounts(td.dataset.d);
   $("planMsg").textContent = "…";
   clearTimeout(planTimer); planTimer = setTimeout(flushPlan, 500);
 });
