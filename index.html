@@ -205,6 +205,19 @@
     .shgrid .gh{display:none}
   }
 
+  /* ---------- Feiertage ---------- */
+  tr.day.hol td{background:#fff1f2}
+  .holtag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;background:#fde2e4;color:#9f1239;font-size:11px;font-weight:600;vertical-align:middle;white-space:nowrap}
+  .plantbl th.hol{background:#fde2e4;color:#9f1239}
+  .plantbl td.pc.hol{background:#fff1f2}
+  .plantbl th.hol.today{background:var(--red);color:#fff}
+  .holrow{display:grid;grid-template-columns:170px minmax(0,1fr) auto;gap:8px;align-items:center;margin:6px 0}
+  .holrow button{min-height:38px}
+  #planHol{max-height:55vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px;background:#fafcfe}
+  #planHol h3{margin:0 0 4px}
+  #planHol .acts{display:flex;gap:8px;flex-wrap:wrap}
+  @media (max-width:700px){ .holrow{grid-template-columns:minmax(0,1fr) auto} .holrow input[data-k=name]{grid-column:1/2} .holrow button{grid-row:1/3;grid-column:2} }
+
   /* ---------- Arbeitsplan ---------- */
   dialog#planDlg{width:100vw;max-width:none;height:100vh;height:100dvh;max-height:none;margin:0;border:0;border-radius:0;padding:0;overflow:hidden;background:var(--bg,#f4f6f8)}
   dialog#planDlg[open]{display:flex;flex-direction:column}
@@ -627,6 +640,14 @@
     <div class="pnav"><button type="button" id="planPrev" aria-label="Vorheriger Monat">‹</button><span id="planMon" class="pmon"></span><button type="button" id="planNext" aria-label="Nächster Monat">›</button></div>
     <span id="planMsg" class="muted"></span>
     <button type="button" id="planEditBtn" hidden>Plan-Schichten bearbeiten</button>
+    <button type="button" id="planHolBtn" hidden>Feiertage</button>
+  </div>
+  <div id="planHol" hidden>
+    <h3>Feiertage – <span id="planHolYear"></span></h3>
+    <p class="muted">Werden im Arbeitsplan und in der Spesenkarte dieser Abteilung markiert. Schichten können trotzdem eingetragen werden.</p>
+    <div id="planHolRows"></div>
+    <div class="acts" style="margin-top:8px"><button type="button" id="planHolAdd">+ Feiertag</button><button type="button" id="planHolLegal">Bundesweite Feiertage einfügen</button><span style="flex:1"></span>
+      <button type="button" id="planHolCancel">Abbrechen</button><button type="button" class="primary" id="planHolSave">Speichern</button></div>
   </div>
   <div id="planEdit" hidden>
     <h3>Schichten für den Arbeitsplan</h3>
@@ -718,7 +739,7 @@ let loadedFor = "";     // "userId|Jahr"
 let team = [];          // Abteilungsleiter: alle Profile
 let deps = [];          // Abteilungen
 async function loadDeps(){
-  const {data, error} = await sb.from("departments").select("id,name,shifts,plan_shifts").order("name");
+  const {data, error} = await sb.from("departments").select("id,name,shifts,plan_shifts,holidays").order("name");
   deps = error ? [] : data;
   return deps;
 }
@@ -739,6 +760,8 @@ const chefDeps = uid => dchefs.filter(c=>c.user_id===uid).map(c=>depName(c.depar
 const shiftsFor = p => { const d = deps.find(x=>x.id===p?.department_id); return d && d.shifts && d.shifts.length ? d.shifts : DEFAULT_SHIFTS; };
 const defOf = name => SH.find(x=>x.name===name) || {name, rule:"normal"};
 const depName = id => (deps.find(d=>d.id===id)||{}).name || "";
+// Feiertage einer Abteilung: "YYYY-MM-DD" → Name
+const holidaysOf = id => { const m = {}; for(const h of ((deps.find(d=>d.id===id)||{}).holidays || [])) if(h && h.day) m[h.day] = h.name || "Feiertag"; return m; };
 
 /* ---------- Anzeige-Wechsel ---------- */
 function showView(id){ for(const v of ["authView","waitView","appView"]) $(v).hidden = v !== id; }
@@ -1037,12 +1060,13 @@ function render(){
                          : `<td colspan="7">${MONTHS[m-1]} ${y}</td><td class="num msum"></td><td></td>`;
       tb.appendChild(h);
     }
+    const HOL = holidaysOf(viewed && viewed.department_id);
     for(let d=1; d<=new Date(y,m,0).getDate(); d++){
       const key = `${y}-${pad(m)}-${pad(d)}`, e = entries[key] || {}, wd = new Date(y,m-1,d).getDay();
       const tr = document.createElement("tr");
-      tr.className = "day" + (wd===0||wd===6 ? " we" : "") + (key===todayStr ? " today" : "");
+      tr.className = "day" + (wd===0||wd===6 ? " we" : "") + (HOL[key] ? " hol" : "") + (key===todayStr ? " today" : "");
       tr.innerHTML = `
-        <td class="c-date">${pad(d)}.${pad(m)}.${y}<span class="wd-m"> · ${DAYS[wd]}</span></td><td class="c-day">${DAYS[wd]}</td>
+        <td class="c-date">${pad(d)}.${pad(m)}.${y}<span class="wd-m"> · ${DAYS[wd]}</span>${HOL[key] ? `<span class="holtag">${esc(HOL[key])}</span>` : ""}</td><td class="c-day">${DAYS[wd]}</td>
         <td class="c-shift" data-l="Schicht"><select data-f="shift"><option value=""></option>${[...SH.map(x=>x.name), ...(e.shift && !SH.some(x=>x.name===e.shift) ? [e.shift] : [])].map(n=>`<option${n===e.shift?" selected":""}>${esc(n)}</option>`).join("")}</select></td>
         ${TIME_FIELDS.map(f=>`<td class="c-time t-${f}" data-l="${TIME_LABELS[f]}"><input type="time" data-f="${f}" value="${e[f]||""}"></td>`).join("")}
         ${boss ? bossCells(calcDay(key, entries[key])) : `<td class="num c-over ov" data-l="Überstunden"></td>`}
@@ -1591,6 +1615,7 @@ async function loadPlan(){
   plan = {}; for(const r of ent.data || []) plan[r.user_id + "|" + r.day] = r.shift;
   $("planMsg").textContent = "";
   $("planEditBtn").hidden = !canEditPlanShifts(); $("planEdit").hidden = true;
+  $("planHolBtn").hidden = !canEditPlanShifts(); $("planHol").hidden = true;
   renderPlan(); planScrollToday();
 }
 function renderPlan(){
@@ -1601,11 +1626,11 @@ function renderPlan(){
     + `<button type="button" data-brush="" class="${planBrush===""?"on":""}"><b style="background:#fff;border:1px dashed #9ca3af">⌫</b>Leeren</button>`
     + `<span class="phint">${planBrush===null ? "Schicht wählen, dann Felder antippen." : "Felder antippen zum Eintragen."}</span>`;
   const last = new Date(planY, planM, 0).getDate(), t = new Date();
-  const todayKey = `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`;
+  const todayKey = `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`, HOL = holidaysOf(planDep);
   let head = `<thead><tr><th class="pname">Name</th>`;
   for(let d=1; d<=last; d++){
     const key = `${planY}-${pad(planM)}-${pad(d)}`, wd = new Date(planY, planM-1, d).getDay();
-    head += `<th class="${wd===0||wd===6?"we":""}${key===todayKey?" today":""}">${DAYS[wd]}<br>${d}</th>`;
+    head += `<th class="${wd===0||wd===6?"we":""}${HOL[key]?" hol":""}${key===todayKey?" today":""}"${HOL[key]?` title="${esc(HOL[key])}"`:""}>${DAYS[wd]}<br>${d}</th>`;
   }
   head += `</tr></thead>`;
   const rows = planMembers.map(p => {
@@ -1613,7 +1638,7 @@ function renderPlan(){
     let r = `<tr class="${p.id===me.id?"mine":""}"><td class="pname" title="${esc(full)}"><span class="pfull">${esc(full)}</span><span class="pshort">${esc(short)}</span></td>`;
     for(let d=1; d<=last; d++){
       const key = `${planY}-${pad(planM)}-${pad(d)}`, wd = new Date(planY, planM-1, d).getDay(), v = plan[p.id + "|" + key];
-      r += planCell(p.id, key, v, wd===0||wd===6, ab, col);
+      r += planCell(p.id, key, v, wd===0||wd===6, ab, col, HOL[key]);
     }
     return r + `</tr>`;
   }).join("");
@@ -1626,9 +1651,9 @@ function planScrollToday(){
   const wrap = document.querySelector(".planwrap"), th = $("planTbl").querySelector("th.today"), nm = $("planTbl").querySelector("th.pname");
   wrap.scrollLeft = th && nm ? Math.max(0, th.offsetLeft - nm.offsetWidth - 2 * th.offsetWidth) : 0;
 }
-function planCell(uid, key, v, we, ab, col){
+function planCell(uid, key, v, we, ab, col, hol){
   const c = v ? (col[v] || ["#e5e7eb","#111827"]) : null;
-  return `<td class="pc${we?" we":""}" data-u="${uid}" data-d="${key}" title="${esc(v||"")}"${c ? ` style="background:${c[0]};color:${c[1]}"` : ""}>${v ? esc(ab[v] || v.slice(0,2)) : ""}</td>`;
+  return `<td class="pc${we?" we":""}${hol?" hol":""}" data-u="${uid}" data-d="${key}" title="${esc([hol, v].filter(Boolean).join(" · "))}"${c ? ` style="background:${c[0]};color:${c[1]}"` : ""}>${v ? esc(ab[v] || v.slice(0,2)) : ""}</td>`;
 }
 $("planPal").addEventListener("click", ev => {
   const b = ev.target.closest("button[data-brush]"); if(!b) return;
@@ -1643,7 +1668,7 @@ $("planTbl").addEventListener("click", ev => {
   if(nv) plan[k] = nv; else delete plan[k];
   const list = planShifts(), ab = planAbbrs(list), col = {}; for(const s of list) col[s.name] = planColor(s);
   const wd = new Date(td.dataset.d + "T12:00").getDay();
-  td.outerHTML = planCell(td.dataset.u, td.dataset.d, nv, wd===0||wd===6, ab, col);
+  td.outerHTML = planCell(td.dataset.u, td.dataset.d, nv, wd===0||wd===6, ab, col, holidaysOf(planDep)[td.dataset.d]);
   planQueue.set(k, nv);
   $("planMsg").textContent = "…";
   clearTimeout(planTimer); planTimer = setTimeout(flushPlan, 500);
@@ -1653,6 +1678,7 @@ const peRow = (s = {}) => `<div class="perow"><input data-k="abbr" maxlength="3"
   <input data-k="name" placeholder="Name, z. B. Frühschicht" value="${esc(s.name||"")}">
   <input type="color" data-k="color" value="${esc(s.color || "#e5e7eb")}"><button type="button" class="danger" data-perm title="Entfernen">✕</button></div>`;
 $("planEditBtn").onclick = () => {
+  $("planHol").hidden = true;
   const ab = planAbbrs(planShifts());
   $("planEditRows").innerHTML = planShifts().map(s => peRow({name:s.name, abbr:ab[s.name], color:s.color || planColor(s)[0]})).join("");
   $("planEdit").hidden = false;
@@ -1677,6 +1703,49 @@ $("planEditSave").onclick = async () => {
   if(planBrush && !seen.has(planBrush)) planBrush = null;
   $("planEdit").hidden = true; $("planMsg").textContent = "Schichten gespeichert ✓";
   renderPlan();
+};
+
+// Feiertage (Abteilungsleiter der Abteilung / Admin) – für das angezeigte Jahr
+function easter(y){ const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
+  h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+  mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1; return new Date(y, mo-1, da); }
+function legalHolidays(y){
+  const e = easter(y), off = n => { const d = new Date(e); d.setDate(d.getDate()+n); return `${y}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+  return [[`${y}-01-01`,"Neujahr"],[off(-2),"Karfreitag"],[off(1),"Ostermontag"],[`${y}-05-01`,"Tag der Arbeit"],
+    [off(39),"Christi Himmelfahrt"],[off(50),"Pfingstmontag"],[`${y}-10-03`,"Tag der Deutschen Einheit"],
+    [`${y}-12-25`,"1. Weihnachtstag"],[`${y}-12-26`,"2. Weihnachtstag"]].map(([day,name])=>({day,name}));
+}
+const holRow = (h = {}) => `<div class="holrow"><input type="date" data-k="day" value="${esc(h.day||"")}"><input data-k="name" placeholder="Name, z. B. Reformationstag" value="${esc(h.name||"")}"><button type="button" class="danger" data-holrm title="Entfernen">✕</button></div>`;
+$("planHolBtn").onclick = () => {
+  const list = ((deps.find(d=>d.id===planDep)||{}).holidays || []).filter(h => h.day && h.day.startsWith(planY + "-")).sort((a,b)=>a.day.localeCompare(b.day));
+  $("planHolYear").textContent = planY;
+  $("planHolRows").innerHTML = list.map(holRow).join("");
+  $("planEdit").hidden = true; $("planHol").hidden = false;
+};
+$("planHolRows").addEventListener("click", ev => { const b = ev.target.closest("[data-holrm]"); if(b) b.closest(".holrow").remove(); });
+$("planHolAdd").onclick = () => { $("planHolRows").insertAdjacentHTML("beforeend", holRow({day:`${planY}-${pad(planM)}-01`})); };
+$("planHolLegal").onclick = () => {
+  const have = new Set([...$("planHolRows").querySelectorAll("[data-k=day]")].map(i=>i.value));
+  for(const h of legalHolidays(planY)) if(!have.has(h.day)) $("planHolRows").insertAdjacentHTML("beforeend", holRow(h));
+  const rows = [...$("planHolRows").querySelectorAll(".holrow")].sort((a,b)=>a.querySelector("[data-k=day]").value.localeCompare(b.querySelector("[data-k=day]").value));
+  rows.forEach(r => $("planHolRows").appendChild(r));
+};
+$("planHolCancel").onclick = () => { $("planHol").hidden = true; };
+$("planHolSave").onclick = async () => {
+  const d = deps.find(x=>x.id===planDep); if(!d) return;
+  const year = [], seen = new Set();
+  for(const r of $("planHolRows").querySelectorAll(".holrow")){
+    const day = r.querySelector("[data-k=day]").value, name = r.querySelector("[data-k=name]").value.trim();
+    if(!day || seen.has(day)) continue; seen.add(day); year.push({day, name: name || "Feiertag"});
+  }
+  const others = (d.holidays || []).filter(h => h.day && !h.day.startsWith(planY + "-"));
+  const all = [...others, ...year].sort((a,b)=>a.day.localeCompare(b.day));
+  $("planHolSave").disabled = true;
+  const {error} = await sb.from("departments").update({holidays: all}).eq("id", planDep);
+  $("planHolSave").disabled = false;
+  if(error) return alert("Nicht gespeichert: " + deMsg(error));
+  d.holidays = all; $("planHol").hidden = true; $("planMsg").textContent = "Feiertage gespeichert ✓";
+  renderPlan(); render();
 };
 
 async function flushPlan(){
