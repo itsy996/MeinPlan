@@ -205,6 +205,39 @@
     .shgrid .gh{display:none}
   }
 
+  /* ---------- Arbeitsplan ---------- */
+  dialog#planDlg{max-width:1500px;width:98vw}
+  .planhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .pnav{display:flex;align-items:center;gap:6px}
+  .pnav button{min-height:36px;width:36px;padding:0;font-size:20px;line-height:1}
+  .pmon{font-weight:700;min-width:120px;text-align:center}
+  .pal{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 10px}
+  .pal button{min-height:32px;padding:3px 10px 3px 4px;font-size:13px;border-radius:16px;display:inline-flex;gap:6px;align-items:center}
+  .pal button b{display:inline-block;min-width:24px;padding:2px 4px;border-radius:12px;text-align:center;font-size:12px}
+  .pal button.on{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue)}
+  .pal .phint{font-size:12px;color:var(--muted);align-self:center}
+  .planwrap{overflow:auto;max-height:64vh;border:1px solid var(--line);border-radius:8px}
+  .plantbl{border-collapse:separate;border-spacing:0;font-size:13px}
+  .plantbl th,.plantbl td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);text-align:center;padding:0;background:#fff}
+  .plantbl thead th{position:sticky;top:0;background:#f8fafc;z-index:2;font-weight:600;font-size:11px;line-height:1.25;padding:4px 0;min-width:34px}
+  .plantbl .pname{position:sticky;left:0;z-index:1;text-align:left;padding:4px 10px;white-space:nowrap;min-width:150px;font-weight:500}
+  .plantbl thead .pname{z-index:3}
+  .plantbl th.we,.plantbl td.we{background:var(--we)}
+  .plantbl th.today{color:#fff;background:var(--red)}
+  .plantbl td.pc{width:34px;height:34px;cursor:pointer;font-weight:700;font-size:12px;user-select:none;-webkit-user-select:none}
+  .plantbl td.pc:hover{box-shadow:inset 0 0 0 2px var(--blue)}
+  .plantbl tr.mine .pname{background:#e3f4fc;font-weight:700}
+  .plantbl .pshort{display:none}
+  @media (max-width:700px){
+    .plantbl .pname{min-width:92px;max-width:92px;padding:4px 6px;font-size:12px;overflow:hidden;text-overflow:ellipsis}
+    .plantbl .pfull{display:none} .plantbl .pshort{display:inline}
+    .planwrap{max-height:none}
+    .pmon{min-width:100px}
+    .pal{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;margin:10px -14px 8px;padding-left:14px;padding-right:14px;-webkit-overflow-scrolling:touch}
+    .pal button{flex:none;font-size:14px}
+    .pal .phint{display:none}
+  }
+
   /* ---------- PDF / Drucken ---------- */
   #printView{display:none}
   /* Abteilungsleiter-/Admin-Format (Druck + PDF-Erzeugung) */
@@ -406,6 +439,7 @@
     <div class="htools">
       <select id="month" aria-label="Monat"></select>
       <div class="hbtns">
+        <button id="btnPlan" class="ibtn" title="Arbeitsplan" aria-label="Arbeitsplan"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h2M14 14h2M8 18h2M14 18h2"/></svg></button>
         <button id="btnStatus" class="ibtn" hidden title="Kontrolle" aria-label="Kontrolle"><svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></button>
         <button id="btnSettings" class="ibtn" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
         <button id="btnPdf" class="ibtn" title="Als PDF speichern" aria-label="Als PDF speichern"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 12v6M9 15l3 3 3-3"/></svg></button>
@@ -560,6 +594,18 @@
   </div>
   <div class="scroll-x" style="margin-top:12px"><table class="stable" id="statusTable"></table></div>
   <div class="actions"><button type="button" class="primary" onclick="this.closest('dialog').close()">Schließen</button></div>
+</dialog>
+
+<dialog id="planDlg">
+  <div class="planhead">
+    <h2 style="margin:0">Arbeitsplan</h2>
+    <select id="planDep"></select><b id="planDepName"></b>
+    <div class="pnav"><button type="button" id="planPrev" aria-label="Vorheriger Monat">‹</button><span id="planMon" class="pmon"></span><button type="button" id="planNext" aria-label="Nächster Monat">›</button></div>
+    <span id="planMsg" class="muted"></span>
+  </div>
+  <div class="pal" id="planPal"></div>
+  <div class="planwrap"><table class="plantbl" id="planTbl"></table></div>
+  <div class="actions"><button type="button" class="primary" id="planClose">Schließen</button></div>
 </dialog>
 
 <div id="printView"></div>
@@ -1419,6 +1465,149 @@ function printCurrent(){
   document.title = `Spesenkarte ${fullName(viewed)} ${label}`;          // = Dateiname der PDF
   window.addEventListener("afterprint", () => { document.title = oldTitle; }, {once:true});
   setTimeout(() => window.print(), 50);
+}
+
+/* =====================================================================
+   ARBEITSPLAN (Schichtplan pro Abteilung, für alle der Abteilung)
+   ===================================================================== */
+const PLAN_ABBR = {"Frühschicht":"F","Spätschicht":"S","Nachtschicht":"N","Nachtschicht/Zusatz":"NZ","Wochenende Dienst Kassel":"WK",
+  "Wochenende Dienst Damme":"WD","Telefonbereitschaft":"T","Urlaub":"U","Geschäftsreise mit Übernachtung":"GÜ",
+  "Geschäftsreise ohne Übernachtung":"G","Krank":"K","Feiertag Dienst":"FD","Training":"TR","Feiertag":"FT","Ü-Abbau":"ÜA",
+  "zusätzliche Schicht":"Z","Sonstiges":"SO"};
+let planDep = null, planY = 0, planM = 0, planBrush = null, plan = {}, planMembers = [], planQueue = new Map(), planTimer = null;
+const planShifts = () => { const d = deps.find(x=>x.id===planDep); return d && d.shifts && d.shifts.length ? d.shifts : DEFAULT_SHIFTS; };
+function planAbbrs(list){
+  const used = new Set(), out = {};
+  for(const s of list){
+    const a = PLAN_ABBR[s.name] || s.name.split(/[\s\/\-]+/).filter(Boolean).map(w=>w[0]).join("").slice(0,2).toUpperCase() || "?";
+    let b = a, i = 2; while(used.has(b)) b = a + (i++);
+    used.add(b); out[s.name] = b;
+  }
+  return out;
+}
+function planColor(s){
+  const n = s.name || "";
+  if(/urlaub/i.test(n)) return ["#bbf7d0","#14532d"];
+  if(/krank/i.test(n)) return ["#fecaca","#7f1d1d"];
+  if(s.kind==="night") return ["#1e3a8a","#fff"];
+  if(s.kind==="late") return ["#fed7aa","#7c2d12"];
+  if(/früh/i.test(n)) return ["#fef08a","#713f12"];
+  if(s.kind==="weekend") return ["#e9d5ff","#581c87"];
+  if(s.kind==="holiday" || /feiertag/i.test(n)) return ["#fbcfe8","#831843"];
+  if(s.kind==="tripOver" || s.kind==="tripDay") return ["#bae6fd","#0c4a6e"];
+  if(s.rule==="absence") return ["#d1fae5","#065f46"];
+  return ["#e5e7eb","#111827"];
+}
+function planDeps(){
+  if(isAdmin(me)) return deps;
+  const ids = new Set(dchefs.filter(c=>c.user_id===me.id).map(c=>c.department_id));
+  if(me.department_id) ids.add(me.department_id);
+  return deps.filter(d=>ids.has(d.id));
+}
+$("btnPlan").onclick = async () => {
+  await Promise.all([loadDeps(), loadChefs()]);
+  const list = planDeps();
+  if(!list.length) return setStatus("Du bist noch keiner Abteilung zugeordnet.", true);
+  if(!list.some(d=>d.id===planDep)) planDep = (list.find(d=>d.id===me.department_id) || list[0]).id;
+  $("planDep").innerHTML = list.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join("");
+  $("planDep").value = planDep;
+  $("planDep").hidden = list.length < 2;
+  $("planDepName").textContent = list.length < 2 ? depName(planDep) : "";
+  const [yy, mm] = $("month").value.split("-"), now = new Date();
+  planY = Number(yy);
+  planM = mm ? Number(mm) : (planY === now.getFullYear() ? now.getMonth()+1 : 1);
+  planBrush = null;
+  $("planDlg").showModal();
+  await loadPlan();
+};
+$("planDep").onchange = async () => { await flushPlan(); planDep = $("planDep").value; planBrush = null; await loadPlan(); };
+$("planPrev").onclick = () => movePlan(-1);
+$("planNext").onclick = () => movePlan(1);
+$("planClose").onclick = async () => { await flushPlan(); $("planDlg").close(); };
+async function movePlan(step){
+  await flushPlan();
+  planM += step; if(planM < 1){ planM = 12; planY--; } if(planM > 12){ planM = 1; planY++; }
+  await loadPlan();
+}
+async function loadPlan(){
+  $("planMon").textContent = `${MONTHS[planM-1]} ${planY}`;
+  $("planMsg").textContent = "Lädt …";
+  const last = new Date(planY, planM, 0).getDate();
+  const [mem, ent] = await Promise.all([
+    sb.rpc("dept_members", {dep: planDep}),
+    sb.from("plan_entries").select("user_id,day,shift").eq("department_id", planDep)
+      .gte("day", `${planY}-${pad(planM)}-01`).lte("day", `${planY}-${pad(planM)}-${pad(last)}`)]);
+  if(mem.error || ent.error){ $("planMsg").textContent = "Fehler: " + deMsg(mem.error || ent.error); return; }
+  planMembers = mem.data || [];
+  plan = {}; for(const r of ent.data || []) plan[r.user_id + "|" + r.day] = r.shift;
+  $("planMsg").textContent = "";
+  renderPlan(); planScrollToday();
+}
+function renderPlan(){
+  const list = planShifts(), ab = planAbbrs(list), col = {};
+  for(const s of list) col[s.name] = planColor(s);
+  $("planPal").innerHTML = list.map(s => { const [bg, fg] = col[s.name];
+      return `<button type="button" data-brush="${esc(s.name)}" class="${planBrush===s.name?"on":""}"><b style="background:${bg};color:${fg}">${esc(ab[s.name])}</b>${esc(s.name)}</button>`; }).join("")
+    + `<button type="button" data-brush="" class="${planBrush===""?"on":""}"><b style="background:#fff;border:1px dashed #9ca3af">⌫</b>Leeren</button>`
+    + `<span class="phint">${planBrush===null ? "Schicht wählen, dann Felder antippen." : "Felder antippen zum Eintragen."}</span>`;
+  const last = new Date(planY, planM, 0).getDate(), t = new Date();
+  const todayKey = `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`;
+  let head = `<thead><tr><th class="pname">Name</th>`;
+  for(let d=1; d<=last; d++){
+    const key = `${planY}-${pad(planM)}-${pad(d)}`, wd = new Date(planY, planM-1, d).getDay();
+    head += `<th class="${wd===0||wd===6?"we":""}${key===todayKey?" today":""}">${DAYS[wd]}<br>${d}</th>`;
+  }
+  head += `</tr></thead>`;
+  const rows = planMembers.map(p => {
+    const full = `${p.vorname||""} ${p.nachname||""}`.trim(), short = `${p.vorname||""} ${(p.nachname||"").charAt(0)}.`.trim();
+    let r = `<tr class="${p.id===me.id?"mine":""}"><td class="pname" title="${esc(full)}"><span class="pfull">${esc(full)}</span><span class="pshort">${esc(short)}</span></td>`;
+    for(let d=1; d<=last; d++){
+      const key = `${planY}-${pad(planM)}-${pad(d)}`, wd = new Date(planY, planM-1, d).getDay(), v = plan[p.id + "|" + key];
+      r += planCell(p.id, key, v, wd===0||wd===6, ab, col);
+    }
+    return r + `</tr>`;
+  }).join("");
+  const wrap = document.querySelector(".planwrap"), keepX = wrap.scrollLeft;
+  $("planTbl").innerHTML = head + `<tbody>${rows || `<tr><td class="pname muted">Noch keine Personen in dieser Abteilung.</td></tr>`}</tbody>`;
+  wrap.scrollLeft = keepX;
+}
+// beim Öffnen/Monatswechsel: heutigen Tag sichtbar machen
+function planScrollToday(){
+  const wrap = document.querySelector(".planwrap"), th = $("planTbl").querySelector("th.today"), nm = $("planTbl").querySelector("th.pname");
+  wrap.scrollLeft = th && nm ? Math.max(0, th.offsetLeft - nm.offsetWidth - 2 * th.offsetWidth) : 0;
+}
+function planCell(uid, key, v, we, ab, col){
+  const c = v ? (col[v] || ["#e5e7eb","#111827"]) : null;
+  return `<td class="pc${we?" we":""}" data-u="${uid}" data-d="${key}" title="${esc(v||"")}"${c ? ` style="background:${c[0]};color:${c[1]}"` : ""}>${v ? esc(ab[v] || v.slice(0,2)) : ""}</td>`;
+}
+$("planPal").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-brush]"); if(!b) return;
+  planBrush = planBrush === b.dataset.brush ? null : b.dataset.brush;
+  const x = $("planPal").scrollLeft; renderPlan(); $("planPal").scrollLeft = x;
+});
+$("planTbl").addEventListener("click", ev => {
+  const td = ev.target.closest("td.pc"); if(!td) return;
+  if(planBrush === null){ $("planMsg").textContent = "Bitte zuerst oben eine Schicht wählen."; return; }
+  const k = td.dataset.u + "|" + td.dataset.d, cur = plan[k] || "";
+  const nv = planBrush === "" || cur === planBrush ? "" : planBrush;
+  if(nv) plan[k] = nv; else delete plan[k];
+  const list = planShifts(), ab = planAbbrs(list), col = {}; for(const s of list) col[s.name] = planColor(s);
+  const wd = new Date(td.dataset.d + "T12:00").getDay();
+  td.outerHTML = planCell(td.dataset.u, td.dataset.d, nv, wd===0||wd===6, ab, col);
+  planQueue.set(k, nv);
+  $("planMsg").textContent = "…";
+  clearTimeout(planTimer); planTimer = setTimeout(flushPlan, 500);
+});
+async function flushPlan(){
+  clearTimeout(planTimer);
+  if(!planQueue.size) return;
+  const items = [...planQueue]; planQueue.clear();
+  const dep = planDep, ups = [], dels = [];
+  for(const [k, v] of items){ const [user_id, day] = k.split("|"); (v ? ups : dels).push({department_id:dep, user_id, day, shift:v}); }
+  let err = null;
+  if(ups.length){ const r = await sb.from("plan_entries").upsert(ups.map(x=>({...x, updated_by:me.id, updated_at:new Date().toISOString()}))); err = err || r.error; }
+  for(const x of dels){ const r = await sb.from("plan_entries").delete().eq("department_id", dep).eq("user_id", x.user_id).eq("day", x.day); err = err || r.error; }
+  $("planMsg").textContent = err ? "Nicht gespeichert: " + deMsg(err) : "Gespeichert ✓";
 }
 
 /* ---------- Abteilungsleiter/Admin: PDFs für alle Mitarbeiter (ZIP) ---------- */
