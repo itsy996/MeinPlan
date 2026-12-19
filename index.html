@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Arbeitszeiterfassung</title>
+<title>MeinPlan</title>
+<meta name="apple-mobile-web-app-title" content="MeinPlan">
+<meta name="application-name" content="MeinPlan">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -227,6 +229,7 @@
   .planbar h2{margin:0;font-size:20px}
   .pback{min-height:40px;padding:4px 14px;font-weight:600}
   .planbody{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 16px 16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  .planbody > .planhead,.planbody > .pal,.planbody > #planEdit,.planbody > #planHol{flex:none}
   .planbody > .planwrap{flex:0 1 auto;min-height:0;max-height:none;background:#fff}
   .planbody .plantbl{min-width:100%}
   .planhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -241,23 +244,37 @@
   .planwrap{overflow:auto;max-height:64vh;border:1px solid var(--line);border-radius:8px}
   .plantbl{border-collapse:separate;border-spacing:0;font-size:13px}
   .plantbl th,.plantbl td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);text-align:center;padding:0;background:#fff}
-  .plantbl thead th{position:sticky;top:0;background:#f8fafc;z-index:2;font-weight:600;font-size:11px;line-height:1.25;padding:4px 0;min-width:34px}
-  .plantbl .pname{position:sticky;left:0;z-index:1;text-align:left;padding:4px 10px;white-space:nowrap;min-width:150px;font-weight:500}
-  .plantbl thead .pname{z-index:3}
-  .plantbl th.we,.plantbl td.we{background:var(--we)}
-  .plantbl th.today{color:#fff;background:var(--red)}
-  .plantbl td.pc{width:34px;height:34px;cursor:pointer;font-weight:700;font-size:12px;user-select:none;-webkit-user-select:none}
+  .plantbl thead th{position:sticky;top:0;background:#f8fafc;z-index:2;font-weight:600;font-size:12px;line-height:1.2;padding:6px 4px;min-width:64px;max-width:110px;white-space:normal;vertical-align:bottom}
+  .plantbl .pday{position:sticky;left:0;z-index:1;text-align:left;padding:3px 10px;white-space:nowrap;min-width:92px;font-weight:400;background:#fff}
+  .plantbl .pday b{display:inline-block;width:22px;color:var(--muted);font-weight:600}
+  .plantbl thead .pday{z-index:3;left:0}
+  .plantbl tr.pmonth .pday,.plantbl tr.pmonth td{background:#eef2f6;font-weight:700;padding:5px 10px;text-align:left}
+  .plantbl tr.pmonth td{position:static}
+  .plantbl tr.we .pday,.plantbl tr.we td.pc{background:var(--we)}
+  .plantbl tr.hol .pday,.plantbl tr.hol td.pc{background:#fff1f2}
+  .plantbl tr.hol .pday{color:#9f1239}
+  .plantbl .pholn{display:block;font-size:10px;line-height:1.1;color:#9f1239;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+  .plantbl tr.today .pday{background:var(--red);color:#fff}
+  .plantbl tr.today .pday b,.plantbl tr.today .pholn{color:#fff}
+  .plantbl td.pc{min-width:64px;height:30px;cursor:pointer;font-weight:700;font-size:12px;user-select:none;-webkit-user-select:none}
   .plantbl td.pc:hover{box-shadow:inset 0 0 0 2px var(--blue)}
-  .plantbl tr.mine .pname{background:#e3f4fc;font-weight:700}
+  .plantbl thead th.mine{background:#e3f4fc;color:#0a6e99}
   .plantbl .pshort{display:none}
   @media (max-width:700px){
-    .plantbl .pname{min-width:92px;max-width:92px;padding:4px 6px;font-size:12px;overflow:hidden;text-overflow:ellipsis}
+    .plantbl thead th{min-width:46px;max-width:64px;font-size:11px;padding:5px 2px}
+    .plantbl td.pc{min-width:46px;height:32px}
+    .plantbl .pday{min-width:78px;padding:3px 6px;font-size:12px}
+    .plantbl .pholn{max-width:72px}
     .plantbl .pfull{display:none} .plantbl .pshort{display:inline}
     .planbar{padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top))}
     .planbar h2{font-size:18px}
     .planbody{padding:10px 10px 12px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
     .pal{margin-left:-10px;margin-right:-10px;padding-left:10px;padding-right:10px}
-    .pmon{min-width:100px}
+    .pmon{min-width:56px}
+    .planhead{gap:6px}
+    .planhead > button,.pnav button{min-height:34px;font-size:14px;padding:3px 10px}
+    .pnav button{width:34px;padding:0}
+    #planDepName{font-size:15px}
     .pal{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;margin:10px -14px 8px;padding-left:14px;padding-right:14px;-webkit-overflow-scrolling:touch}
     .pal button{flex:none;font-size:14px}
     .pal .phint{display:none}
@@ -423,7 +440,7 @@
 <!-- ===================== Anmeldung ===================== -->
 <div id="authView" class="center" hidden>
   <div class="card authbox">
-    <h1>Arbeitszeiterfassung</h1>
+    <h1>MeinPlan</h1>
     <div class="tabs">
       <button id="tabLogin" class="on" type="button">Anmelden</button>
       <button id="tabSignup" type="button">Registrieren</button>
@@ -1599,25 +1616,32 @@ $("planPrev").onclick = () => movePlan(-1);
 $("planNext").onclick = () => movePlan(1);
 async function movePlan(step){
   await flushPlan();
-  planM += step; if(planM < 1){ planM = 12; planY--; } if(planM > 12){ planM = 1; planY++; }
+  planY += step;
+  const now = new Date(); planM = planY === now.getFullYear() ? now.getMonth()+1 : 1;
   await loadPlan();
 }
 async function loadPlan(){
-  $("planMon").textContent = `${MONTHS[planM-1]} ${planY}`;
+  $("planMon").textContent = String(planY);
   $("planMsg").textContent = "Lädt …";
-  const last = new Date(planY, planM, 0).getDate();
-  const [mem, ent] = await Promise.all([
-    sb.rpc("dept_members", {dep: planDep}),
-    sb.from("plan_entries").select("user_id,day,shift").eq("department_id", planDep)
-      .gte("day", `${planY}-${pad(planM)}-01`).lte("day", `${planY}-${pad(planM)}-${pad(last)}`)]);
-  if(mem.error || ent.error){ $("planMsg").textContent = "Fehler: " + deMsg(mem.error || ent.error); return; }
+  const mem = await sb.rpc("dept_members", {dep: planDep});
+  if(mem.error){ $("planMsg").textContent = "Fehler: " + deMsg(mem.error); return; }
+  // ganzes Jahr laden (in Blöcken zu 1000 Zeilen)
+  const rowsAll = [];
+  for(let from = 0; ; from += 1000){
+    const r = await sb.from("plan_entries").select("user_id,day,shift").eq("department_id", planDep)
+      .gte("day", `${planY}-01-01`).lte("day", `${planY}-12-31`).order("day").range(from, from + 999);
+    if(r.error){ $("planMsg").textContent = "Fehler: " + deMsg(r.error); return; }
+    rowsAll.push(...(r.data || []));
+    if(!r.data || r.data.length < 1000) break;
+  }
   planMembers = mem.data || [];
-  plan = {}; for(const r of ent.data || []) plan[r.user_id + "|" + r.day] = r.shift;
+  plan = {}; for(const r of rowsAll) plan[r.user_id + "|" + r.day] = r.shift;
   $("planMsg").textContent = "";
   $("planEditBtn").hidden = !canEditPlanShifts(); $("planEdit").hidden = true;
   $("planHolBtn").hidden = !canEditPlanShifts(); $("planHol").hidden = true;
   renderPlan(); planScrollToday();
 }
+// Tage untereinander (ganzes Jahr), Personen nebeneinander
 function renderPlan(){
   const list = planShifts(), ab = planAbbrs(list), col = {};
   for(const s of list) col[s.name] = planColor(s);
@@ -1625,31 +1649,33 @@ function renderPlan(){
       return `<button type="button" data-brush="${esc(s.name)}" class="${planBrush===s.name?"on":""}"><b style="background:${bg};color:${fg}">${esc(ab[s.name])}</b>${esc(s.name)}</button>`; }).join("")
     + `<button type="button" data-brush="" class="${planBrush===""?"on":""}"><b style="background:#fff;border:1px dashed #9ca3af">⌫</b>Leeren</button>`
     + `<span class="phint">${planBrush===null ? "Schicht wählen, dann Felder antippen." : "Felder antippen zum Eintragen."}</span>`;
-  const last = new Date(planY, planM, 0).getDate(), t = new Date();
-  const todayKey = `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`, HOL = holidaysOf(planDep);
-  let head = `<thead><tr><th class="pname">Name</th>`;
-  for(let d=1; d<=last; d++){
-    const key = `${planY}-${pad(planM)}-${pad(d)}`, wd = new Date(planY, planM-1, d).getDay();
-    head += `<th class="${wd===0||wd===6?"we":""}${HOL[key]?" hol":""}${key===todayKey?" today":""}"${HOL[key]?` title="${esc(HOL[key])}"`:""}>${DAYS[wd]}<br>${d}</th>`;
+  const t = new Date(), todayKey = `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`, HOL = holidaysOf(planDep);
+  let head = `<thead><tr><th class="pday">Datum</th>`;
+  for(const p of planMembers){
+    const full = `${p.vorname||""} ${p.nachname||""}`.trim(), short = `${p.vorname||""} ${(p.nachname||"").charAt(0)}.`.trim();
+    head += `<th class="pname${p.id===me.id?" mine":""}" title="${esc(full)}"><span class="pfull">${esc(full)}</span><span class="pshort">${esc(short)}</span></th>`;
   }
   head += `</tr></thead>`;
-  const rows = planMembers.map(p => {
-    const full = `${p.vorname||""} ${p.nachname||""}`.trim(), short = `${p.vorname||""} ${(p.nachname||"").charAt(0)}.`.trim();
-    let r = `<tr class="${p.id===me.id?"mine":""}"><td class="pname" title="${esc(full)}"><span class="pfull">${esc(full)}</span><span class="pshort">${esc(short)}</span></td>`;
+  const n = planMembers.length;
+  let body = "";
+  for(let m=1; m<=12; m++){
+    body += `<tr class="pmonth"><th class="pday" colspan="1">${MONTHS[m-1]}</th>${n ? `<td colspan="${n}"></td>` : ""}</tr>`;
+    const last = new Date(planY, m, 0).getDate();
     for(let d=1; d<=last; d++){
-      const key = `${planY}-${pad(planM)}-${pad(d)}`, wd = new Date(planY, planM-1, d).getDay(), v = plan[p.id + "|" + key];
-      r += planCell(p.id, key, v, wd===0||wd===6, ab, col, HOL[key]);
+      const key = `${planY}-${pad(m)}-${pad(d)}`, wd = new Date(planY, m-1, d).getDay(), we = wd===0||wd===6, hol = HOL[key];
+      body += `<tr class="${we?"we":""}${hol?" hol":""}${key===todayKey?" today":""}"><th class="pday"${hol?` title="${esc(hol)}"`:""}><b>${DAYS[wd]}</b> ${pad(d)}.${pad(m)}.${hol?`<span class="pholn">${esc(hol)}</span>`:""}</th>`;
+      for(const p of planMembers) body += planCell(p.id, key, plan[p.id + "|" + key], we, ab, col, hol);
+      body += `</tr>`;
     }
-    return r + `</tr>`;
-  }).join("");
-  const wrap = document.querySelector(".planwrap"), keepX = wrap.scrollLeft;
-  $("planTbl").innerHTML = head + `<tbody>${rows || `<tr><td class="pname muted">Noch keine Personen in dieser Abteilung.</td></tr>`}</tbody>`;
-  wrap.scrollLeft = keepX;
+  }
+  const wrap = document.querySelector(".planwrap"), keepX = wrap.scrollLeft, keepY = wrap.scrollTop;
+  $("planTbl").innerHTML = head + `<tbody>${n ? body : `<tr><td class="muted" style="padding:12px">Noch keine Personen in dieser Abteilung.</td></tr>`}</tbody>`;
+  wrap.scrollLeft = keepX; wrap.scrollTop = keepY;
 }
-// beim Öffnen/Monatswechsel: heutigen Tag sichtbar machen
+// beim Öffnen/Jahreswechsel: heutigen Tag (oder Jahresanfang) zeigen
 function planScrollToday(){
-  const wrap = document.querySelector(".planwrap"), th = $("planTbl").querySelector("th.today"), nm = $("planTbl").querySelector("th.pname");
-  wrap.scrollLeft = th && nm ? Math.max(0, th.offsetLeft - nm.offsetWidth - 2 * th.offsetWidth) : 0;
+  const wrap = document.querySelector(".planwrap"), tr = $("planTbl").querySelector("tr.today"), hd = $("planTbl").querySelector("thead");
+  wrap.scrollTop = tr && hd ? Math.max(0, tr.offsetTop - hd.offsetHeight - 3 * tr.offsetHeight) : 0;
 }
 function planCell(uid, key, v, we, ab, col, hol){
   const c = v ? (col[v] || ["#e5e7eb","#111827"]) : null;
