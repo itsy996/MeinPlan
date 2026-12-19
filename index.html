@@ -755,7 +755,8 @@ const DEFAULT_SHIFTS = [
 let SH = DEFAULT_SHIFTS;   // Schichten der angezeigten Person
 const MONTHS = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
 const DAYS = ["So","Mo","Di","Mi","Do","Fr","Sa"];
-const YEARS = [2026, 2027];
+const FIRST_YEAR = 2027;   // alles beginnt mit 2027
+const YEARS = Array.from({length: Math.max(new Date().getFullYear() + 1, FIRST_YEAR + 1) - FIRST_YEAR + 1}, (_, i) => FIRST_YEAR + i);
 const TIME_FIELDS = ["start","end","pStart","pEnd"];
 const TIME_LABELS = {start:"Beginn",end:"Ende",pStart:"Pause von",pEnd:"Pause bis"};
 const XL_HEAD = ["Datum","Tag","Schicht","Beginn","Ende","Pause von","Pause bis","Stunden","Überstunden","Bemerkung"];
@@ -1088,7 +1089,7 @@ function renderFoot(){
   const has = v => [...sel.options].some(o=>o.value===v);
   const now = new Date(), cur = `${now.getFullYear()}-${pad(now.getMonth()+1)}`;
   let last = null; try{ last = localStorage.getItem("az_lastMonth"); }catch(e){}
-  sel.value = last && has(last) ? last : (has(cur) ? cur : "2026-01");
+  sel.value = last && has(last) ? last : (has(cur) ? cur : `${FIRST_YEAR}-01`);
 })();
 $("month").onchange = async () => {
   try{ localStorage.setItem("az_lastMonth", $("month").value); }catch(e){}
@@ -1660,7 +1661,7 @@ $("btnPlan").onclick = async () => {
   $("planDep").hidden = list.length < 2;
   $("planDepName").textContent = list.length < 2 ? depName(planDep) : "";
   const [yy, mm] = $("month").value.split("-"), now = new Date();
-  planY = Number(yy);
+  planY = Math.max(FIRST_YEAR, Number(yy));
   planM = mm ? Number(mm) : (planY === now.getFullYear() ? now.getMonth()+1 : 1);
   planBrush = null;
   $("planDlg").showModal();
@@ -1676,12 +1677,13 @@ $("planPrev").onclick = () => movePlan(-1);
 $("planNext").onclick = () => movePlan(1);
 async function movePlan(step){
   await flushPlan();
-  planY += step;
+  planY = Math.max(FIRST_YEAR, planY + step);
   const now = new Date(); planM = planY === now.getFullYear() ? now.getMonth()+1 : 1;
   await loadPlan();
 }
 async function loadPlan(){
   $("planMon").textContent = String(planY);
+  $("planPrev").disabled = planY <= FIRST_YEAR;
   $("planMsg").textContent = "Lädt …";
   const mem = await sb.rpc("dept_members", {dep: planDep});
   if(mem.error){ $("planMsg").textContent = "Fehler: " + deMsg(mem.error); return; }
