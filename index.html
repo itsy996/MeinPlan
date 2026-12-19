@@ -271,7 +271,10 @@
   .plantbl tr.pleft td.psv{color:#15803d;background:#f0fdf4}
   .plantbl tr.pleft td.psv.neg{color:#b91c1c;background:#fef2f2}
   .plantbl tr.pgap > *{border-top:2px solid #cbd5e1}
-  .plantbl tr.pend > *{border-bottom:3px solid #94a3b8}
+  .plantbl thead .pcorner{position:sticky;left:0;z-index:4;background:#f8fafc}
+  .plantbl tr.plabels > *{background:#f8fafc;color:var(--muted);font-weight:600;font-size:12px;padding:7px 4px;border-top:2px solid #cbd5e1;border-bottom:3px solid #94a3b8}
+  .plantbl tr.plabels .pmon{font-size:10px;padding:7px 0;vertical-align:middle}
+  .plantbl tr.plabels .pday{padding:7px 10px}
   .plantbl input.psin{width:100%;min-width:44px;max-width:70px;min-height:26px;padding:2px 4px;text-align:center;font-weight:700;font-size:13px;border:1px solid var(--line);border-radius:6px;background:#fff}
   .plantbl input.psin:disabled{border-color:transparent;background:transparent;color:inherit;opacity:1;-webkit-text-fill-color:currentColor}
   .plantbl input.psin::-webkit-inner-spin-button{display:none}
@@ -1695,7 +1698,7 @@ function renderPlan(){
     + `<button type="button" data-brush="" class="${planBrush===""?"on":""}"><b style="background:#fff;border:1px dashed #9ca3af">⌫</b>Leeren</button>`
     + `<span class="phint">${planBrush===null ? "Schicht wählen, dann Felder antippen." : "Felder antippen zum Eintragen."}</span>`;
   const t = new Date(), todayKey = `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`, HOL = holidaysOf(planDep);
-  let head = `<thead><tr><th class="pmon" title="Monat">Mon.</th><th class="pkw">KW</th><th class="pday">Datum</th>`;
+  let head = `<thead><tr><th class="pcorner" colspan="3"></th>`;
   for(const p of planMembers){
     const full = `${p.vorname||""} ${p.nachname||""}`.trim(), short = `${p.vorname||""} ${(p.nachname||"").charAt(0)}.`.trim();
     head += `<th class="pname${p.id===me.id?" mine":""}" title="${esc(full)}"><span class="pfull">${esc(full)}</span><span class="pshort">${esc(short)}</span></th>`;
@@ -1726,14 +1729,15 @@ function renderPlan(){
     }
     return `<td class="psv" data-su="${p.id}" data-sk="${k}"></td>`;
   }).join("") + `</tr>`;
-  const sumHtml = n ? sumRow("entitlement","Urlaubsanspruch " + planY)
+  const sumHtml = n ? sumRow("we","WE <small>Wochenenden (Tage ÷ 2)</small>")
+    + sumRow("u","U <small>Urlaubstage (HU = ½)</small>")
+    + sumRow("entitlement","Urlaubsanspruch " + planY,"pgap")
     + sumRow("carryover","Resturlaub " + (planY-1))
     + sumRow("left","Noch planbar","pleft")
     + sumRow("F","Frühschicht","pgap")
     + sumRow("S","Spätschicht")
     + sumRow("N","Nachtschicht")
-    + sumRow("we","WE <small>Wochenenden (Tage ÷ 2)</small>","pgap")
-    + sumRow("u","U <small>Urlaubstage (HU = ½)</small>","pend") : "";
+    + `<tr class="plabels"><th class="pmon" title="Monat">Mon.</th><th class="pkw">KW</th><th class="pday">Datum</th>${planMembers.map(()=>"<td></td>").join("")}</tr>` : "";
   body = sumHtml + body;
   const wrap = document.querySelector(".planwrap"), keepX = wrap.scrollLeft, keepY = wrap.scrollTop;
   $("planTbl").innerHTML = head + `<tbody>${n ? body : `<tr><td class="muted" style="padding:12px">Noch keine Personen in dieser Abteilung.</td></tr>`}</tbody>`;
