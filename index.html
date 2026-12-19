@@ -265,6 +265,7 @@
   .plantbl thead th.mine{background:#e3f4fc;color:#0a6e99}
   .plantbl .pshort{display:none}
   .plantbl .pcnth{min-width:34px;color:#334155}
+  .plantbl tr.plabels .pcnth{color:#334155;font-size:12px}
   .plantbl td.pcnt{min-width:34px;padding:0 6px;font-size:12px;font-weight:700;color:#334155;background:#f8fafc}
   .plantbl tr.we td.pcnt,.plantbl tr.hol td.pcnt{background:#eef3f8}
   .plantbl .pc1{border-left:3px solid #94a3b8}
@@ -1713,8 +1714,7 @@ function renderPlan(){
     const full = `${p.vorname||""} ${p.nachname||""}`.trim(), short = `${p.vorname||""} ${(p.nachname||"").charAt(0)}.`.trim();
     head += `<th class="pname${p.id===me.id?" mine":""}" title="${esc(full)}"><span class="pfull">${esc(full)}</span><span class="pshort">${esc(short)}</span></th>`;
   }
-  head += DAY_COLS.map(([k, l], i) => `<th class="pcnth${i===0?" pc1":""}" title="Anzahl Personen pro Tag: ${l}">${k}</th>`).join("");
-  head += `</tr></thead>`;
+  head += `<th class="pcblank pc1" colspan="${DAY_COLS.length}"></th></tr></thead>`;
   const n = planMembers.length, cm = planCountMap(), dc = DAY_COLS.length;
   let body = "";
   for(let m=1; m<=12; m++){
@@ -1749,7 +1749,7 @@ function renderPlan(){
     + sumRow("F","Frühschicht","pgap")
     + sumRow("S","Spätschicht")
     + sumRow("N","Nachtschicht")
-    + `<tr class="plabels"><th class="pmon" title="Monat">Mon.</th><th class="pkw">KW</th><th class="pday">Datum</th>${planMembers.map(()=>"<td></td>").join("")}<td class="pcblank pc1" colspan="${dc}"></td></tr>` : "";
+    + `<tr class="plabels"><th class="pmon" title="Monat">Mon.</th><th class="pkw">KW</th><th class="pday">Datum</th>${planMembers.map(()=>"<td></td>").join("")}${DAY_COLS.map(([k, l], i) => `<th class="pcnth${i===0?" pc1":""}" title="Anzahl Personen pro Tag: ${l}">${k}</th>`).join("")}</tr>` : "";
   head = head.replace("</thead>", sumHtml + "</thead>");
   const wrap = document.querySelector(".planwrap"), keepX = wrap.scrollLeft, keepY = wrap.scrollTop;
   $("planTbl").innerHTML = head + `<tbody>${n ? body : `<tr><td class="muted" style="padding:12px">Noch keine Personen in dieser Abteilung.</td></tr>`}</tbody>`;
