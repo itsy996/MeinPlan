@@ -263,6 +263,17 @@
   .plantbl td.pc:hover{box-shadow:inset 0 0 0 2px var(--blue)}
   .plantbl thead th.mine{background:#e3f4fc;color:#0a6e99}
   .plantbl .pshort{display:none}
+  .plantbl tr.psum > *{background:#fbfcfd;height:28px;font-size:12px}
+  .plantbl .psl{position:sticky;left:0;z-index:1;text-align:left;padding:3px 10px;font-weight:700;white-space:nowrap}
+  .plantbl .psl small{font-weight:400;color:var(--muted);margin-left:4px}
+  .plantbl td.psv{font-weight:700;padding:0 6px}
+  .plantbl tr.pleft td.psv{color:#15803d;background:#f0fdf4}
+  .plantbl tr.pleft td.psv.neg{color:#b91c1c;background:#fef2f2}
+  .plantbl tr.pgap > *{border-top:2px solid #cbd5e1}
+  .plantbl tr.pend > *{border-bottom:3px solid #94a3b8}
+  .plantbl input.psin{width:100%;min-width:44px;max-width:70px;min-height:26px;padding:2px 4px;text-align:center;font-weight:700;font-size:13px;border:1px solid var(--line);border-radius:6px;background:#fff}
+  .plantbl input.psin:disabled{border-color:transparent;background:transparent;color:inherit;opacity:1;-webkit-text-fill-color:currentColor}
+  .plantbl input.psin::-webkit-inner-spin-button{display:none}
   @media (max-width:700px){
     .plantbl thead th{font-size:11px;padding:6px 6px}
     .plantbl td.pc{min-width:36px;height:32px;padding:0 6px}
@@ -270,6 +281,9 @@
     .plantbl .pkw{left:24px;width:30px;min-width:30px;max-width:30px;font-size:11px}
     .plantbl .pday{left:54px;padding:3px 6px;font-size:12px}
     .plantbl .pday b{width:20px}
+    .plantbl .psl{padding:3px 6px;font-size:11px}
+    .plantbl .psl small{display:none}
+    .plantbl .psl{white-space:normal;line-height:1.15}
     .plantbl .pfull{display:none} .plantbl .pshort{display:inline}
     .planbar{padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top))}
     .planbar h2{font-size:18px}
@@ -1563,6 +1577,7 @@ const PLAN_ABBR = {"Frühschicht":"F","Spätschicht":"S","Nachtschicht":"N","Nac
   "Wochenende Dienst Damme":"WD","Telefonbereitschaft":"T","Urlaub":"U","Geschäftsreise mit Übernachtung":"GÜ",
   "Geschäftsreise ohne Übernachtung":"G","Krank":"K","Feiertag Dienst":"FD","Training":"TR","Feiertag":"FT","Ü-Abbau":"ÜA",
   "zusätzliche Schicht":"Z","Sonstiges":"SO"};
+let planVac = {}; // user_id → {entitlement, carryover}
 let planDep = null, planY = 0, planM = 0, planBrush = null, plan = {}, planMembers = [], planQueue = new Map(), planTimer = null;
 const planShifts = () => { const d = deps.find(x=>x.id===planDep); return d && d.plan_shifts && d.plan_shifts.length ? d.plan_shifts : DEFAULT_PLAN_SHIFTS; };
 const canEditPlanShifts = () => isAdmin(me) || dchefs.some(c => c.department_id===planDep && c.user_id===me.id);
@@ -1639,6 +1654,8 @@ async function loadPlan(){
     rowsAll.push(...(r.data || []));
     if(!r.data || r.data.length < 1000) break;
   }
+  const vac = await sb.from("plan_vacation").select("user_id,entitlement,carryover").eq("department_id", planDep).eq("year", planY);
+  planVac = {}; for(const r of (vac.data || [])) planVac[r.user_id] = r;
   planMembers = mem.data || [];
   plan = {}; for(const r of rowsAll) plan[r.user_id + "|" + r.day] = r.shift;
   $("planMsg").textContent = "";
@@ -1677,10 +1694,61 @@ function renderPlan(){
       body += tr + `</tr>`;
     }
   }
+  // Zusammenfassung unter den Namen
+  const canVac = canEditPlanShifts();
+  const sumRow = (k, label, cls = "") => `<tr class="psum ${cls}"><th class="psl" colspan="3">${label}</th>` + planMembers.map(p => {
+    if(k === "entitlement" || k === "carryover"){
+      const v = (planVac[p.id] || {})[k];
+      return `<td class="psv"><input class="psin" type="text" inputmode="decimal" data-u="${p.id}" data-k="${k}" value="${v == null ? "" : String(v).replace(".", ",")}"${canVac ? "" : " disabled"}></td>`;
+    }
+    return `<td class="psv" data-su="${p.id}" data-sk="${k}"></td>`;
+  }).join("") + `</tr>`;
+  const sumHtml = n ? sumRow("we","WE <small>Wochenend-Einsätze</small>")
+    + sumRow("u","U <small>Urlaubstage geplant</small>")
+    + sumRow("entitlement","Urlaubsanspruch " + planY)
+    + sumRow("carryover","Resturlaub " + (planY-1))
+    + sumRow("left","Noch planbar","pleft")
+    + sumRow("F","Frühschicht","pgap")
+    + sumRow("S","Spätschicht")
+    + sumRow("N","Nachtschicht","pend") : "";
+  body = sumHtml + body;
   const wrap = document.querySelector(".planwrap"), keepX = wrap.scrollLeft, keepY = wrap.scrollTop;
   $("planTbl").innerHTML = head + `<tbody>${n ? body : `<tr><td class="muted" style="padding:12px">Noch keine Personen in dieser Abteilung.</td></tr>`}</tbody>`;
   wrap.scrollLeft = keepX; wrap.scrollTop = keepY;
+  planMembers.forEach(p => updatePlanSum(p.id));
 }
+// Zählen pro Person für das angezeigte Jahr
+const PLAN_OFF = /frei|urlaub|krank|feiertag|abbau|^x$/i;
+function updatePlanSum(uid){
+  const c = {we:0, u:0, F:0, S:0, N:0}, pre = uid + "|" + planY + "-";
+  for(const [k, v] of Object.entries(plan)){
+    if(!k.startsWith(pre) || !v) continue;
+    const day = k.slice(uid.length + 1), wd = new Date(day + "T12:00").getDay();
+    if(/urlaub/i.test(v)) c.u++;
+    if((wd === 0 || wd === 6) && !PLAN_OFF.test(v)) c.we++;
+    if(/früh/i.test(v)) c.F++; else if(/spät/i.test(v)) c.S++; else if(/nacht/i.test(v)) c.N++;
+  }
+  const vac = planVac[uid] || {}, has = vac.entitlement != null || vac.carryover != null;
+  c.left = has ? (Number(vac.entitlement || 0) + Number(vac.carryover || 0) - c.u) : "";
+  for(const td of $("planTbl").querySelectorAll(`td[data-su="${uid}"]`)){
+    const v = c[td.dataset.sk];
+    td.textContent = typeof v === "number" ? String(v).replace(".", ",") : v;
+    if(td.dataset.sk === "left") td.classList.toggle("neg", typeof v === "number" && v < 0);
+  }
+}
+// Urlaubsanspruch / Resturlaub speichern (Abteilungsleiter/Admin)
+$("planTbl").addEventListener("change", async ev => {
+  const inp = ev.target.closest("input.psin"); if(!inp) return;
+  const uid = inp.dataset.u, raw = inp.value.trim().replace(",", ".");
+  const val = raw === "" ? null : Number(raw);
+  if(raw !== "" && (!isFinite(val) || val < 0)){ inp.value = ""; $("planMsg").textContent = "Bitte eine Zahl eingeben."; return; }
+  planVac[uid] = {...(planVac[uid] || {}), [inp.dataset.k]: val};
+  const row = planVac[uid];
+  const {error} = await sb.from("plan_vacation").upsert({department_id: planDep, user_id: uid, year: planY,
+    entitlement: row.entitlement ?? null, carryover: row.carryover ?? null, updated_at: new Date().toISOString()});
+  $("planMsg").textContent = error ? "Nicht gespeichert: " + deMsg(error) : "Gespeichert ✓";
+  updatePlanSum(uid);
+});
 // Kalenderwoche nach ISO 8601 (Woche beginnt Montag)
 function isoWeek(dt){
   const d = new Date(Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate())), wd = d.getUTCDay() || 7;
@@ -1710,7 +1778,7 @@ $("planTbl").addEventListener("click", ev => {
   const list = planShifts(), ab = planAbbrs(list), col = {}; for(const s of list) col[s.name] = planColor(s);
   const wd = new Date(td.dataset.d + "T12:00").getDay();
   td.outerHTML = planCell(td.dataset.u, td.dataset.d, nv, wd===0||wd===6, ab, col, holidaysOf(planDep)[td.dataset.d]);
-  planQueue.set(k, nv);
+  planQueue.set(k, nv); updatePlanSum(td.dataset.u);
   $("planMsg").textContent = "…";
   clearTimeout(planTimer); planTimer = setTimeout(flushPlan, 500);
 });
