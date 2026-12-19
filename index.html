@@ -238,6 +238,14 @@
     .pal .phint{display:none}
   }
 
+  #planEdit{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px;background:#fafcfe}
+  #planEdit h3{margin:0 0 4px}
+  #planEdit .acts{display:flex;gap:8px;flex-wrap:wrap}
+  .perow{display:grid;grid-template-columns:70px minmax(0,1fr) 54px auto;gap:8px;align-items:center;margin:6px 0}
+  .perow input[data-k=abbr]{text-align:center;font-weight:700;text-transform:uppercase}
+  .perow input[type=color]{width:54px;height:38px;padding:2px;border-radius:8px}
+  .perow button{min-height:38px}
+
   /* ---------- PDF / Drucken ---------- */
   #printView{display:none}
   /* Abteilungsleiter-/Admin-Format (Druck + PDF-Erzeugung) */
@@ -602,6 +610,14 @@
     <select id="planDep"></select><b id="planDepName"></b>
     <div class="pnav"><button type="button" id="planPrev" aria-label="Vorheriger Monat">‹</button><span id="planMon" class="pmon"></span><button type="button" id="planNext" aria-label="Nächster Monat">›</button></div>
     <span id="planMsg" class="muted"></span>
+    <button type="button" id="planEditBtn" hidden>Plan-Schichten bearbeiten</button>
+  </div>
+  <div id="planEdit" hidden>
+    <h3>Schichten für den Arbeitsplan</h3>
+    <p class="muted">Gelten nur für den Arbeitsplan dieser Abteilung – die Schichten der Spesenkarte bleiben unverändert.</p>
+    <div id="planEditRows"></div>
+    <div class="acts" style="margin-top:8px"><button type="button" id="planEditAdd">+ Schicht</button><span style="flex:1"></span>
+      <button type="button" id="planEditCancel">Abbrechen</button><button type="button" class="primary" id="planEditSave">Speichern</button></div>
   </div>
   <div class="pal" id="planPal"></div>
   <div class="planwrap"><table class="plantbl" id="planTbl"></table></div>
@@ -686,7 +702,7 @@ let loadedFor = "";     // "userId|Jahr"
 let team = [];          // Abteilungsleiter: alle Profile
 let deps = [];          // Abteilungen
 async function loadDeps(){
-  const {data, error} = await sb.from("departments").select("id,name,shifts").order("name");
+  const {data, error} = await sb.from("departments").select("id,name,shifts,plan_shifts").order("name");
   deps = error ? [] : data;
   return deps;
 }
@@ -1470,22 +1486,35 @@ function printCurrent(){
 /* =====================================================================
    ARBEITSPLAN (Schichtplan pro Abteilung, für alle der Abteilung)
    ===================================================================== */
+const DEFAULT_PLAN_SHIFTS = [
+  {name:"Frühschicht", abbr:"F", color:"#fef08a"}, {name:"Spätschicht", abbr:"S", color:"#fed7aa"},
+  {name:"Nachtschicht", abbr:"N", color:"#1e3a8a"}, {name:"Wochenende Dienst", abbr:"W", color:"#e9d5ff"},
+  {name:"Frei", abbr:"X", color:"#f3f4f6"}, {name:"Urlaub", abbr:"U", color:"#bbf7d0"},
+  {name:"Krank", abbr:"K", color:"#fecaca"}, {name:"Feiertag", abbr:"FT", color:"#fbcfe8"}];
+// Schriftfarbe passend zur Hintergrundfarbe
+function inkFor(hex){
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || ""); if(!m) return "#111827";
+  const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  return (0.299*r + 0.587*g + 0.114*b) > 150 ? "#111827" : "#ffffff";
+}
 const PLAN_ABBR = {"Frühschicht":"F","Spätschicht":"S","Nachtschicht":"N","Nachtschicht/Zusatz":"NZ","Wochenende Dienst Kassel":"WK",
   "Wochenende Dienst Damme":"WD","Telefonbereitschaft":"T","Urlaub":"U","Geschäftsreise mit Übernachtung":"GÜ",
   "Geschäftsreise ohne Übernachtung":"G","Krank":"K","Feiertag Dienst":"FD","Training":"TR","Feiertag":"FT","Ü-Abbau":"ÜA",
   "zusätzliche Schicht":"Z","Sonstiges":"SO"};
 let planDep = null, planY = 0, planM = 0, planBrush = null, plan = {}, planMembers = [], planQueue = new Map(), planTimer = null;
-const planShifts = () => { const d = deps.find(x=>x.id===planDep); return d && d.shifts && d.shifts.length ? d.shifts : DEFAULT_SHIFTS; };
+const planShifts = () => { const d = deps.find(x=>x.id===planDep); return d && d.plan_shifts && d.plan_shifts.length ? d.plan_shifts : DEFAULT_PLAN_SHIFTS; };
+const canEditPlanShifts = () => isAdmin(me) || dchefs.some(c => c.department_id===planDep && c.user_id===me.id);
 function planAbbrs(list){
   const used = new Set(), out = {};
   for(const s of list){
-    const a = PLAN_ABBR[s.name] || s.name.split(/[\s\/\-]+/).filter(Boolean).map(w=>w[0]).join("").slice(0,2).toUpperCase() || "?";
+    const a = (s.abbr || "").trim().toUpperCase() || PLAN_ABBR[s.name] || s.name.split(/[\s\/\-]+/).filter(Boolean).map(w=>w[0]).join("").slice(0,2).toUpperCase() || "?";
     let b = a, i = 2; while(used.has(b)) b = a + (i++);
     used.add(b); out[s.name] = b;
   }
   return out;
 }
 function planColor(s){
+  if(s.color) return [s.color, inkFor(s.color)];
   const n = s.name || "";
   if(/urlaub/i.test(n)) return ["#bbf7d0","#14532d"];
   if(/krank/i.test(n)) return ["#fecaca","#7f1d1d"];
@@ -1541,6 +1570,7 @@ async function loadPlan(){
   planMembers = mem.data || [];
   plan = {}; for(const r of ent.data || []) plan[r.user_id + "|" + r.day] = r.shift;
   $("planMsg").textContent = "";
+  $("planEditBtn").hidden = !canEditPlanShifts(); $("planEdit").hidden = true;
   renderPlan(); planScrollToday();
 }
 function renderPlan(){
@@ -1598,6 +1628,37 @@ $("planTbl").addEventListener("click", ev => {
   $("planMsg").textContent = "…";
   clearTimeout(planTimer); planTimer = setTimeout(flushPlan, 500);
 });
+// Plan-Schichten bearbeiten (Abteilungsleiter der Abteilung / Admin)
+const peRow = (s = {}) => `<div class="perow"><input data-k="abbr" maxlength="3" placeholder="Kürzel" value="${esc(s.abbr||"")}">
+  <input data-k="name" placeholder="Name, z. B. Frühschicht" value="${esc(s.name||"")}">
+  <input type="color" data-k="color" value="${esc(s.color || "#e5e7eb")}"><button type="button" class="danger" data-perm title="Entfernen">✕</button></div>`;
+$("planEditBtn").onclick = () => {
+  const ab = planAbbrs(planShifts());
+  $("planEditRows").innerHTML = planShifts().map(s => peRow({name:s.name, abbr:ab[s.name], color:s.color || planColor(s)[0]})).join("");
+  $("planEdit").hidden = false;
+};
+$("planEditRows").addEventListener("click", ev => { const b = ev.target.closest("[data-perm]"); if(b) b.closest(".perow").remove(); });
+$("planEditAdd").onclick = () => { $("planEditRows").insertAdjacentHTML("beforeend", peRow()); $("planEditRows").querySelector(".perow:last-child [data-k=abbr]").focus(); };
+$("planEditCancel").onclick = () => { $("planEdit").hidden = true; };
+$("planEditSave").onclick = async () => {
+  const list = [], seen = new Set();
+  for(const r of $("planEditRows").querySelectorAll(".perow")){
+    const name = r.querySelector("[data-k=name]").value.trim(), abbr = r.querySelector("[data-k=abbr]").value.trim().toUpperCase();
+    if(!name) continue;
+    if(seen.has(name)) return alert(`„${name}“ kommt doppelt vor.`);
+    seen.add(name); list.push({name, abbr: abbr || name.slice(0,2).toUpperCase(), color: r.querySelector("[data-k=color]").value});
+  }
+  if(!list.length) return alert("Mindestens eine Schicht eintragen.");
+  $("planEditSave").disabled = true;
+  const {error} = await sb.from("departments").update({plan_shifts: list}).eq("id", planDep);
+  $("planEditSave").disabled = false;
+  if(error) return alert("Nicht gespeichert: " + deMsg(error));
+  const d = deps.find(x=>x.id===planDep); if(d) d.plan_shifts = list;
+  if(planBrush && !seen.has(planBrush)) planBrush = null;
+  $("planEdit").hidden = true; $("planMsg").textContent = "Schichten gespeichert ✓";
+  renderPlan();
+};
+
 async function flushPlan(){
   clearTimeout(planTimer);
   if(!planQueue.size) return;
