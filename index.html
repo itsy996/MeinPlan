@@ -1265,15 +1265,17 @@ $("btnClear").onclick = async () => {
    EINSTELLUNGEN
    ===================================================================== */
 
+// Einstellungen zeigen immer die eigenen Daten – auch wenn gerade eine andere Person angezeigt wird
 $("btnSettings").onclick = () => {
-  $("setTitle").textContent = "Einstellungen" + (viewed.id!==me.id ? ` – ${fullName(viewed)}` : "");
-  $("persNr").value = viewed.personal_nr || "";
-  $("vorname").value = viewed.vorname || ""; $("nachname").value = viewed.nachname || "";
-  $("soll").value = S.soll; $("mailTo").value = S.mailTo || ""; $("mailCc").value = S.mailCc || "";
-  $("mailFields").hidden = !(isBoss(me) && viewed.id === me.id);   // E-Mail-Einstellungen nur die eigenen
-  const own = S.shifts || {};
+  const MS = mergeSettings(me.settings);
+  $("setTitle").textContent = "Einstellungen";
+  $("persNr").value = me.personal_nr || "";
+  $("vorname").value = me.vorname || ""; $("nachname").value = me.nachname || "";
+  $("soll").value = MS.soll; $("mailTo").value = MS.mailTo || ""; $("mailCc").value = MS.mailCc || "";
+  $("mailFields").hidden = !isBoss(me);
+  const own = MS.shifts || {};
   $("settingsGrid").innerHTML = `<b class="gh">Schicht</b><b class="gh">Beginn</b><b class="gh">Ende</b><b class="gh">Pause von</b><b class="gh">Pause bis</b>` +
-    SH.filter(x => x.rule !== "absence").map(x => {
+    shiftsFor(me).filter(x => x.rule !== "absence").map(x => {
       const c = own[x.name] || {};
       return `<div class="srow"><span class="sname">${esc(x.name)}</span>` +
         TIME_FIELDS.map(f=>`<label class="sl"><span>${TIME_LABELS[f]}</span><input type="time" data-s="${esc(x.name)}" data-k="${f}" value="${c[f]||""}"></label>`).join("") +
@@ -1282,16 +1284,20 @@ $("btnSettings").onclick = () => {
 };
 $("dlgCancel").onclick = () => $("dlg").close();
 $("dlgSave").onclick = async () => {
-  const sh = Object.assign({}, S.shifts || {});
+  const MS = mergeSettings(me.settings), sh = Object.assign({}, MS.shifts || {});
   $("settingsGrid").querySelectorAll("[data-s]").forEach(el => {
     const n = el.dataset.s; sh[n] = Object.assign({}, sh[n] || {});
     if(el.value) sh[n][el.dataset.k] = el.value; else delete sh[n][el.dataset.k];
   });
   for(const n in sh) if(!Object.keys(sh[n]).length) delete sh[n];
-  S = Object.assign({}, S, {soll:Number($("soll").value)||0, mailTo:$("mailTo").value.trim(), mailCc:$("mailCc").value.trim(), shifts:sh});
+  const settings = Object.assign({}, MS, {soll:Number($("soll").value)||0, mailTo:$("mailTo").value.trim(), mailCc:$("mailCc").value.trim(), shifts:sh});
+  const fields = {settings, personal_nr: $("persNr").value.trim(), vorname: $("vorname").value.trim(), nachname: $("nachname").value.trim()};
   $("dlg").close();
-  await saveProfile({settings:S, personal_nr: $("persNr").value.trim(),
-                     vorname: $("vorname").value.trim(), nachname: $("nachname").value.trim()});
+  Object.assign(me, fields);
+  const {error} = await sb.from("profiles").update(fields).eq("id", me.id);
+  setStatus(error ? "Fehler: " + deMsg(error) : "Gespeichert ✓", !!error);
+  if(viewed.id === me.id) S = mergeSettings(me.settings);
+  if(!error && isBoss(me)) loadTeam();
   showMe(); render();
 };
 
