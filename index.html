@@ -269,6 +269,19 @@
   .plantbl td.pc:hover{box-shadow:inset 0 0 0 2px var(--blue)}
   .plantbl thead th.mine{background:#e3f4fc;color:#0a6e99}
   .plantbl .pshort{display:none}
+  .plantbl th.pgrp{font-size:12px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;padding:6px 8px;color:#0f172a}
+  .plantbl th.pgrp.g0{background:#dbeafe} .plantbl th.pgrp.g1{background:#fde68a} .plantbl th.pgrp.g2{background:#bbf7d0} .plantbl th.pgrp.g3{background:#fbcfe8}
+  .plantbl th.pgrp.gnone{background:#e5e7eb;color:#475569}
+  .plantbl .gs{border-left:3px solid #64748b}
+  #planGrp{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px;background:#fafcfe}
+  #planGrp h3{margin:0 0 4px}
+  #planGrp .acts{display:flex;gap:8px;flex-wrap:wrap}
+  .planbody > #planGrp{flex:none}
+  .grprow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin:6px 0}
+  .grprow button{min-height:38px;min-width:42px}
+  .grpmem{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 16px}
+  .grpmem label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+  .grpmem select{min-height:36px;max-width:60%}
   .plantbl .pcnth{min-width:34px;color:#334155}
   .plantbl tr.plabels .pcnth{color:#334155;font-size:12px}
   .plantbl td.pcnt{min-width:34px;padding:0 6px;font-size:12px;font-weight:700;color:#334155;background:#f8fafc}
@@ -707,6 +720,16 @@
     <div class="seg" id="planView" hidden><button type="button" data-v="me">Mein Plan</button><button type="button" data-v="all">Alle</button></div>
     <button type="button" id="planEditBtn" hidden>Plan-Schichten bearbeiten</button>
     <button type="button" id="planHolBtn" hidden>Feiertage</button>
+    <button type="button" id="planGrpBtn" hidden>Gruppen</button>
+  </div>
+  <div id="planGrp" class="ppanel" hidden>
+    <h3>Gruppen im Arbeitsplan</h3>
+    <p class="muted">Gruppen erscheinen über den Namen; die Spalten werden danach geordnet.</p>
+    <div id="planGrpList"></div>
+    <div class="acts" style="margin:8px 0 12px"><button type="button" id="planGrpAdd">+ Gruppe</button></div>
+    <h3 style="font-size:15px">Personen zuordnen</h3>
+    <div id="planGrpMem" class="grpmem"></div>
+    <div class="acts" style="margin-top:10px"><span style="flex:1"></span><button type="button" id="planGrpCancel">Abbrechen</button><button type="button" class="primary" id="planGrpSave">Speichern</button></div>
   </div>
   <div id="planHol" hidden>
     <h3>Feiertage – <span id="planHolYear"></span></h3>
@@ -806,7 +829,7 @@ let loadedFor = "";     // "userId|Jahr"
 let team = [];          // Abteilungsleiter: alle Profile
 let deps = [];          // Abteilungen
 async function loadDeps(){
-  const {data, error} = await sb.from("departments").select("id,name,shifts,plan_shifts,holidays").order("name");
+  const {data, error} = await sb.from("departments").select("id,name,shifts,plan_shifts,holidays,plan_groups").order("name");
   deps = error ? [] : data;
   return deps;
 }
@@ -1625,6 +1648,7 @@ const PLAN_ABBR = {"Frühschicht":"F","Spätschicht":"S","Nachtschicht":"N","Nac
   "Geschäftsreise ohne Übernachtung":"G","Krank":"K","Feiertag Dienst":"FD","Training":"TR","Feiertag":"FT","Ü-Abbau":"ÜA",
   "zusätzliche Schicht":"Z","Sonstiges":"SO"};
 let planVac = {}; // user_id → {entitlement, carryover}
+let planGStart = new Set();
 let planOnlyMe = false; try{ planOnlyMe = localStorage.getItem("az_planView") === "me"; }catch(e){}
 let planDep = null, planY = 0, planM = 0, planBrush = null, plan = {}, planMembers = [], planQueue = new Map(), planTimer = null;
 const planShifts = () => { const d = deps.find(x=>x.id===planDep); return d && d.plan_shifts && d.plan_shifts.length ? d.plan_shifts : DEFAULT_PLAN_SHIFTS; };
@@ -1716,6 +1740,7 @@ async function loadPlan(){
   $("planMsg").textContent = "";
   $("planEditBtn").hidden = !canEditPlanShifts(); $("planEdit").hidden = true;
   $("planHolBtn").hidden = !canEditPlanShifts(); $("planHol").hidden = true;
+  $("planGrpBtn").hidden = !canEditPlanShifts(); $("planGrp").hidden = true;
   renderPlan(); planScrollToday();
 }
 // Tage untereinander (ganzes Jahr), Personen nebeneinander
@@ -1723,7 +1748,22 @@ function renderPlan(){
   const amMember = planMembers.some(p => p.id === me.id);
   $("planView").hidden = !amMember;
   for(const b of $("planView").querySelectorAll("button")) b.classList.toggle("on", b.dataset.v === (planOnlyMe && amMember ? "me" : "all"));
-  const shown = planOnlyMe && amMember ? planMembers.filter(p => p.id === me.id) : planMembers;
+  let shown = planOnlyMe && amMember ? planMembers.filter(p => p.id === me.id) : planMembers;
+  // Gruppen (z. B. Disposition, Lager): Spalten nach Gruppen ordnen
+  const groups = ((deps.find(d=>d.id===planDep)||{}).plan_groups || []).filter(g => g && g.name);
+  const segs = [];
+  if(groups.length){
+    const used = new Set();
+    for(const g of groups){
+      const mem = shown.filter(p => (g.members||[]).includes(p.id) && !used.has(p.id));
+      mem.forEach(p => used.add(p.id));
+      if(mem.length) segs.push({name: g.name, mem});
+    }
+    const rest = shown.filter(p => !used.has(p.id));
+    if(rest.length) segs.push({name: "Ohne Gruppe", mem: rest, none: true});
+    shown = segs.flatMap(sg => sg.mem);
+  }
+  planGStart = new Set(segs.slice(1).map(sg => sg.mem[0].id));
   const list = planShifts(), ab = planAbbrs(list), col = {};
   for(const s of list) col[s.name] = planColor(s);
   $("planPal").innerHTML = list.map(s => { const [bg, fg] = col[s.name];
@@ -1731,10 +1771,14 @@ function renderPlan(){
     + `<button type="button" data-brush="" class="${planBrush===""?"on":""}"><b style="background:#fff;border:1px dashed #9ca3af">⌫</b>Leeren</button>`
     + `<span class="phint">${planBrush===null ? "Schicht wählen, dann Felder antippen." : "Felder antippen zum Eintragen."}</span>`;
   const t = new Date(), todayKey = `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`, HOL = holidaysOf(planDep);
-  let head = `<thead><tr><th class="pcorner" colspan="3"></th>`;
+  let head = `<thead>`;
+  if(segs.length) head += `<tr class="pgrow"><th class="pcorner" colspan="3"></th>` + segs.map((sg, i) =>
+      `<th class="pgrp g${i % 4}${i ? " gs" : ""}${sg.none ? " gnone" : ""}" colspan="${sg.mem.length}">${esc(sg.name)}</th>`).join("")
+    + `<th class="pcblank pc1" colspan="${DAY_COLS.length}"></th></tr>`;
+  head += `<tr><th class="pcorner" colspan="3"></th>`;
   for(const p of shown){
     const full = `${p.vorname||""} ${p.nachname||""}`.trim(), short = `${p.vorname||""} ${(p.nachname||"").charAt(0)}.`.trim();
-    head += `<th class="pname${p.id===me.id?" mine":""}" title="${esc(full)}"><span class="pfull">${esc(full)}</span><span class="pshort">${esc(short)}</span></th>`;
+    head += `<th class="pname${p.id===me.id?" mine":""}${planGStart.has(p.id)?" gs":""}" title="${esc(full)}"><span class="pfull">${esc(full)}</span><span class="pshort">${esc(short)}</span></th>`;
   }
   head += `<th class="pcblank pc1" colspan="${DAY_COLS.length}"></th></tr></thead>`;
   const n = shown.length, cm = planCountMap(), dc = DAY_COLS.length;
@@ -1759,7 +1803,7 @@ function renderPlan(){
   const sumRow = (k, label, cls = "") => `<tr class="psum ${cls}"><th class="psl" colspan="3">${label}</th>` + shown.map(p => {
     if(k === "entitlement" || k === "carryover"){
       const v = (planVac[p.id] || {})[k];
-      return `<td class="psv"><input class="psin" type="text" inputmode="decimal" data-u="${p.id}" data-k="${k}" value="${v == null ? "" : String(v).replace(".", ",")}"${canVac ? "" : " disabled"}></td>`;
+      return `<td class="psv" data-gu="${p.id}"><input class="psin" type="text" inputmode="decimal" data-u="${p.id}" data-k="${k}" value="${v == null ? "" : String(v).replace(".", ",")}"${canVac ? "" : " disabled"}></td>`;
     }
     return `<td class="psv" data-su="${p.id}" data-sk="${k}"></td>`;
   }).join("") + `<td class="pcblank pc1" colspan="${dc}"></td></tr>`;
@@ -1771,13 +1815,18 @@ function renderPlan(){
     + sumRow("F","Frühschicht","pgap")
     + sumRow("S","Spätschicht")
     + sumRow("N","Nachtschicht")
-    + `<tr class="plabels"><th class="pmon" title="Monat">Mon.</th><th class="pkw">KW</th><th class="pday">Datum</th>${shown.map(()=>"<td></td>").join("")}${DAY_COLS.map(([k, l], i) => `<th class="pcnth${i===0?" pc1":""}" title="Anzahl Personen pro Tag: ${l}">${k}</th>`).join("")}</tr>` : "";
+    + `<tr class="plabels"><th class="pmon" title="Monat">Mon.</th><th class="pkw">KW</th><th class="pday">Datum</th>${shown.map(p=>`<td data-gu="${p.id}"></td>`).join("")}${DAY_COLS.map(([k, l], i) => `<th class="pcnth${i===0?" pc1":""}" title="Anzahl Personen pro Tag: ${l}">${k}</th>`).join("")}</tr>` : "";
   head = head.replace("</thead>", sumHtml + "</thead>");
   const wrap = document.querySelector(".planwrap"), keepX = wrap.scrollLeft, keepY = wrap.scrollTop;
   $("planTbl").innerHTML = head + `<tbody>${n ? body : `<tr><td class="muted" style="padding:12px">Noch keine Personen in dieser Abteilung.</td></tr>`}</tbody>`;
+  markGroupStarts();
   stickPlanHead();
   wrap.scrollLeft = keepX; wrap.scrollTop = keepY;
   shown.forEach(p => updatePlanSum(p.id));
+}
+// dicker Trennstrich vor jeder neuen Gruppe
+function markGroupStarts(root = $("planTbl")){
+  for(const uid of planGStart) for(const c of root.querySelectorAll(`[data-u="${uid}"]:is(td), td[data-su="${uid}"], td[data-gu="${uid}"]`)) c.classList.add("gs");
 }
 // Kopfbereich (Namen + Übersicht + Mon./KW/Datum) bleibt beim Scrollen oben stehen
 function stickPlanHead(){
@@ -1879,7 +1928,9 @@ $("planTbl").addEventListener("click", ev => {
   if(nv) plan[k] = nv; else delete plan[k];
   const list = planShifts(), ab = planAbbrs(list), col = {}; for(const s of list) col[s.name] = planColor(s);
   const wd = new Date(td.dataset.d + "T12:00").getDay();
-  td.outerHTML = planCell(td.dataset.u, td.dataset.d, nv, wd===0||wd===6, ab, col, holidaysOf(planDep)[td.dataset.d]);
+  const uidT = td.dataset.u, dayT = td.dataset.d, rowT = td.parentElement;
+  td.outerHTML = planCell(uidT, dayT, nv, wd===0||wd===6, ab, col, holidaysOf(planDep)[dayT]);
+  if(planGStart.has(uidT)) rowT.querySelector(`td.pc[data-u="${uidT}"]`).classList.add("gs");
   planQueue.set(k, nv); updatePlanSum(td.dataset.u); updateDayCounts(td.dataset.d);
   $("planMsg").textContent = "…";
   clearTimeout(planTimer); planTimer = setTimeout(flushPlan, 500);
@@ -1890,7 +1941,7 @@ const peRow = (s = {}) => `<div class="perow"><input data-k="abbr" maxlength="3"
   <select data-k="count" title="Zählt in der Übersicht als">${PLAN_COUNTS.map(([v,l]) => `<option value="${v}"${(s.count||"work")===v?" selected":""}>${l}</option>`).join("")}</select>
   <input type="color" data-k="color" value="${esc(s.color || "#e5e7eb")}"><button type="button" class="danger" data-perm title="Entfernen">✕</button></div>`;
 $("planEditBtn").onclick = () => {
-  $("planHol").hidden = true;
+  $("planHol").hidden = true; $("planGrp").hidden = true;
   const ab = planAbbrs(planShifts());
   $("planEditRows").innerHTML = `<div class="perow pehead"><span>Kürzel</span><span>Name</span><span>Zählt als</span><span>Farbe</span><span></span></div>`
     + planShifts().map(s => peRow({name:s.name, abbr:ab[s.name], color:s.color || planColor(s)[0], count:planCountOf(s)})).join("");
@@ -1918,6 +1969,44 @@ $("planEditSave").onclick = async () => {
   renderPlan();
 };
 
+// Gruppen (Abteilungsleiter der Abteilung / Admin)
+const grpRow = (g) => `<div class="grprow" data-gid="${esc(g.id)}"><input data-k="gname" placeholder="Gruppenname, z. B. Lager" value="${esc(g.name||"")}">
+  <button type="button" data-gup title="Nach oben">↑</button><button type="button" class="danger" data-grm title="Entfernen">✕</button></div>`;
+function grpMemHtml(){
+  const opts = [...$("planGrpList").querySelectorAll(".grprow")].map(r => [r.dataset.gid, r.querySelector("[data-k=gname]").value.trim() || "(ohne Namen)"]);
+  const cur = {}; for(const sel of $("planGrpMem").querySelectorAll("select")) cur[sel.dataset.u] = sel.value;
+  const saved = {}; for(const g of ((deps.find(d=>d.id===planDep)||{}).plan_groups || [])) for(const u of (g.members||[])) if(!(u in saved)) saved[u] = g.id;
+  $("planGrpMem").innerHTML = planMembers.map(p => { const v = cur[p.id] ?? saved[p.id] ?? "";
+    return `<label><span>${esc(fullName(p))}</span><select data-u="${p.id}"><option value="">– keine –</option>${opts.map(([id, nm]) => `<option value="${esc(id)}"${id===v?" selected":""}>${esc(nm)}</option>`).join("")}</select></label>`; }).join("");
+}
+$("planGrpBtn").onclick = () => {
+  $("planGrpList").innerHTML = ((deps.find(d=>d.id===planDep)||{}).plan_groups || []).map(grpRow).join("");
+  $("planGrpMem").innerHTML = ""; grpMemHtml();
+  $("planEdit").hidden = true; $("planHol").hidden = true; $("planGrp").hidden = false;
+};
+$("planGrpAdd").onclick = () => { $("planGrpList").insertAdjacentHTML("beforeend", grpRow({id: "g" + Date.now().toString(36)})); grpMemHtml(); $("planGrpList").lastElementChild.querySelector("input").focus(); };
+$("planGrpList").addEventListener("input", grpMemHtml);
+$("planGrpList").addEventListener("click", ev => {
+  const r = ev.target.closest(".grprow"); if(!r) return;
+  if(ev.target.closest("[data-grm]")) r.remove();
+  else if(ev.target.closest("[data-gup]") && r.previousElementSibling) r.parentNode.insertBefore(r, r.previousElementSibling);
+  else return;
+  grpMemHtml();
+});
+$("planGrpCancel").onclick = () => { $("planGrp").hidden = true; };
+$("planGrpSave").onclick = async () => {
+  const d = deps.find(x=>x.id===planDep); if(!d) return;
+  const groups = [...$("planGrpList").querySelectorAll(".grprow")].map(r => ({id: r.dataset.gid, name: r.querySelector("[data-k=gname]").value.trim(), members: []})).filter(g => g.name);
+  const byId = Object.fromEntries(groups.map(g => [g.id, g]));
+  for(const sel of $("planGrpMem").querySelectorAll("select")) if(byId[sel.value]) byId[sel.value].members.push(sel.dataset.u);
+  $("planGrpSave").disabled = true;
+  const {error} = await sb.from("departments").update({plan_groups: groups}).eq("id", planDep);
+  $("planGrpSave").disabled = false;
+  if(error) return alert("Nicht gespeichert: " + deMsg(error));
+  d.plan_groups = groups; $("planGrp").hidden = true; $("planMsg").textContent = "Gruppen gespeichert ✓";
+  renderPlan();
+};
+
 // Feiertage (Abteilungsleiter der Abteilung / Admin) – für das angezeigte Jahr
 function easter(y){ const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
   h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
@@ -1933,7 +2022,7 @@ $("planHolBtn").onclick = () => {
   const list = ((deps.find(d=>d.id===planDep)||{}).holidays || []).filter(h => h.day && h.day.startsWith(planY + "-")).sort((a,b)=>a.day.localeCompare(b.day));
   $("planHolYear").textContent = planY;
   $("planHolRows").innerHTML = list.map(holRow).join("");
-  $("planEdit").hidden = true; $("planHol").hidden = false;
+  $("planEdit").hidden = true; $("planGrp").hidden = true; $("planHol").hidden = false;
 };
 $("planHolRows").addEventListener("click", ev => { const b = ev.target.closest("[data-holrm]"); if(b) b.closest(".holrow").remove(); });
 $("planHolAdd").onclick = () => { $("planHolRows").insertAdjacentHTML("beforeend", holRow({day:`${planY}-${pad(planM)}-01`})); };
