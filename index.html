@@ -1902,7 +1902,7 @@ function renderPlan(){
     if(p.ph) return `<td class="pgph" data-gu="${p.id}"></td>`;
     if(k === "entitlement" || k === "carryover"){
       const v = (planVac[p.id] || {})[k];
-      return `<td class="psv" data-gu="${p.id}"><input class="psin" type="text" inputmode="decimal" data-u="${p.id}" data-k="${k}" value="${v == null ? "" : String(v).replace(".", ",")}"${canVac ? "" : " disabled"}></td>`;
+      return `<td class="psv" data-gu="${p.id}"><input class="psin" type="text" inputmode="decimal" data-u="${p.id}" data-k="${k}" value="${v == null ? "" : String(v).replace(".", ",")}"${canVac || p.id === me.id ? "" : " disabled"}></td>`;
     }
     return `<td class="psv" data-su="${p.id}" data-sk="${k}"></td>`;
   }).join("") + `<td class="pcblank pc1" colspan="${dc}"></td></tr>`;
