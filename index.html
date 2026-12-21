@@ -1712,7 +1712,8 @@ let planGStart = new Set();
 const lsGet = (k, d) => { try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } };
 const lsSet = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
 const planFolded = () => new Set(lsGet("az_planFold_" + planDep, []));
-let planHideSum = lsGet("az_planHideSum", false), planHideGrp = lsGet("az_planHideGrp", false);
+let planHideSum = lsGet("az_planHideSum", false);
+const planHideGrp = false;   // Gruppenzeile immer sichtbar
 const planNoCount = () => new Set(lsGet("az_planNoCount_" + planDep, []));   // Personen, die rechts NICHT gezählt werden
 let planOnlyMe = false; try{ planOnlyMe = localStorage.getItem("az_planView") === "me"; }catch(e){}
 let planDep = null, planY = 0, planM = 0, planBrush = null, plan = {}, planMembers = [], planQueue = new Map(), planTimer = null;
@@ -1775,7 +1776,6 @@ $("planTbl").addEventListener("click", ev => {
   if(gc){ const f = planFolded(), id = gc.dataset.gc; f.has(id) ? f.delete(id) : f.add(id); lsSet("az_planFold_" + planDep, [...f]); renderPlan(); return; }
   const b = ev.target.closest("button[data-tg]"); if(!b) return;
   if(b.dataset.tg === "sum"){ planHideSum = !planHideSum; lsSet("az_planHideSum", planHideSum); }
-  else { planHideGrp = !planHideGrp; lsSet("az_planHideGrp", planHideGrp); }
   renderPlan();
 });
 // Wer wird rechts (F/S/N/U/K/WE pro Tag) gezählt?
@@ -1870,7 +1870,7 @@ function renderPlan(){
     + `<th class="pcblank pc1" colspan="${DAY_COLS.length}"></th></tr>`;
   const noCnt = planNoCount();
   head += `<tr><th class="pcorner ptog" colspan="3"><button type="button" data-tg="sum" class="${planHideSum?"":"on"}">Übersicht ${planHideSum?"▸":"▾"}</button>`
-    + (segs.length ? `<button type="button" data-tg="grp" class="${planHideGrp?"":"on"}">Gruppen ${planHideGrp?"▸":"▾"}</button>` : "") + `</th>`;
+    + `</th>`;
   for(const p of shown){
     if(p.ph){ head += `<th class="pname pgph${planGStart.has(p.id)?" gs":""}" title="${esc(p.name)} (ausgeblendet)">${esc(p.name)}</th>`; continue; }
     const full = `${p.vorname||""} ${p.nachname||""}`.trim(), short = `${p.vorname||""} ${(p.nachname||"").charAt(0)}.`.trim();
