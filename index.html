@@ -303,6 +303,15 @@
   .plantbl th.pgrp.g0{background:#dbeafe} .plantbl th.pgrp.g1{background:#fde68a} .plantbl th.pgrp.g2{background:#bbf7d0} .plantbl th.pgrp.g3{background:#fbcfe8}
   .plantbl th.pgrp.gnone{background:#e5e7eb;color:#475569}
   .plantbl .gs{border-left:3px solid #64748b}
+  .plantbl th.ptog{text-align:left;padding:4px 6px;vertical-align:middle}
+  .plantbl th.ptog button{min-height:26px;padding:2px 8px;margin:2px;font-size:11px;font-weight:600;border-radius:13px;background:#fff;color:var(--muted)}
+  .plantbl th.ptog button.on{background:#e3f4fc;border-color:#9fd3ec;color:#0a6e99}
+  .plantbl th.pname.nocnt{color:#9ca3af;text-decoration:line-through}
+  #planCnt{max-height:55vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px;background:#fafcfe}
+  .planbody > #planCnt{flex:none}
+  #planCnt h3{margin:0 0 4px}
+  #planCnt .acts{display:flex;gap:8px;flex-wrap:wrap}
+  #planCntList label{justify-content:flex-start}
   #planGrp{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px;background:#fafcfe}
   #planGrp h3{margin:0 0 4px}
   #planGrp .acts{display:flex;gap:8px;flex-wrap:wrap}
@@ -751,6 +760,13 @@
     <button type="button" id="planEditBtn" hidden>Plan-Schichten bearbeiten</button>
     <button type="button" id="planHolBtn" hidden>Feiertage</button>
     <button type="button" id="planGrpBtn" hidden>Gruppen</button>
+    <button type="button" id="planCntBtn">Zählung</button>
+  </div>
+  <div id="planCnt" hidden>
+    <h3>Wer wird rechts gezählt?</h3>
+    <p class="muted">Gilt für die Spalten F, S, N, U, K und WE – nur für dich, in diesem Browser.</p>
+    <div id="planCntList" class="grpmem"></div>
+    <div class="acts" style="margin-top:10px"><button type="button" id="planCntAll">Alle</button><button type="button" id="planCntNone">Keine</button><span style="flex:1"></span><button type="button" class="primary" id="planCntClose">Fertig</button></div>
   </div>
   <div id="planGrp" class="ppanel" hidden>
     <h3>Gruppen im Arbeitsplan</h3>
@@ -1685,6 +1701,11 @@ const PLAN_ABBR = {"Frühschicht":"F","Spätschicht":"S","Nachtschicht":"N","Nac
   "zusätzliche Schicht":"Z","Sonstiges":"SO"};
 let planVac = {}; // user_id → {entitlement, carryover}
 let planGStart = new Set();
+// persönliche Anzeige-Einstellungen (nur in diesem Browser)
+const lsGet = (k, d) => { try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } };
+const lsSet = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
+let planHideSum = lsGet("az_planHideSum", false), planHideGrp = lsGet("az_planHideGrp", false);
+const planNoCount = () => new Set(lsGet("az_planNoCount_" + planDep, []));   // Personen, die rechts NICHT gezählt werden
 let planOnlyMe = false; try{ planOnlyMe = localStorage.getItem("az_planView") === "me"; }catch(e){}
 let planDep = null, planY = 0, planM = 0, planBrush = null, plan = {}, planMembers = [], planQueue = new Map(), planTimer = null;
 const planShifts = () => { const d = deps.find(x=>x.id===planDep); return d && d.plan_shifts && d.plan_shifts.length ? d.plan_shifts : DEFAULT_PLAN_SHIFTS; };
@@ -1741,6 +1762,26 @@ window.addEventListener("popstate", () => { if($("planDlg").open) closePlan(); }
 $("planDlg").addEventListener("close", () => { flushPlan(); if(history.state && history.state.plan) history.back(); });
 $("planDep").onchange = async () => { await flushPlan(); planDep = $("planDep").value; planBrush = null; await loadPlan(); };
 $("planPrev").onclick = () => movePlan(-1);
+$("planTbl").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-tg]"); if(!b) return;
+  if(b.dataset.tg === "sum"){ planHideSum = !planHideSum; lsSet("az_planHideSum", planHideSum); }
+  else { planHideGrp = !planHideGrp; lsSet("az_planHideGrp", planHideGrp); }
+  renderPlan();
+});
+// Wer wird rechts (F/S/N/U/K/WE pro Tag) gezählt?
+$("planCntBtn").onclick = () => {
+  const skip = planNoCount();
+  $("planCntList").innerHTML = planMembers.map(p => `<label><input type="checkbox" data-u="${p.id}"${skip.has(p.id) ? "" : " checked"}> ${esc(fullName(p))}</label>`).join("");
+  $("planEdit").hidden = true; $("planHol").hidden = true; $("planGrp").hidden = true; $("planCnt").hidden = false;
+};
+const planCntApply = () => {
+  const skip = [...$("planCntList").querySelectorAll("input:not(:checked)")].map(i => i.dataset.u);
+  lsSet("az_planNoCount_" + planDep, skip); renderPlan();
+};
+$("planCntList").addEventListener("change", planCntApply);
+$("planCntAll").onclick = () => { $("planCntList").querySelectorAll("input").forEach(i => i.checked = true); planCntApply(); };
+$("planCntNone").onclick = () => { $("planCntList").querySelectorAll("input").forEach(i => i.checked = false); planCntApply(); };
+$("planCntClose").onclick = () => { $("planCnt").hidden = true; };
 $("planView").addEventListener("click", ev => {
   const b = ev.target.closest("button[data-v]"); if(!b) return;
   planOnlyMe = b.dataset.v === "me";
@@ -1808,13 +1849,15 @@ function renderPlan(){
     + `<span class="phint">${planBrush===null ? "Schicht wählen, dann Felder antippen." : "Felder antippen zum Eintragen."}</span>`;
   const t = new Date(), todayKey = `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`, HOL = holidaysOf(planDep);
   let head = `<thead>`;
-  if(segs.length) head += `<tr class="pgrow"><th class="pcorner" colspan="3"></th>` + segs.map((sg, i) =>
+  if(segs.length && !planHideGrp) head += `<tr class="pgrow"><th class="pcorner" colspan="3"></th>` + segs.map((sg, i) =>
       `<th class="pgrp g${i % 4}${i ? " gs" : ""}${sg.none ? " gnone" : ""}" colspan="${sg.mem.length}">${esc(sg.name)}</th>`).join("")
     + `<th class="pcblank pc1" colspan="${DAY_COLS.length}"></th></tr>`;
-  head += `<tr><th class="pcorner" colspan="3"></th>`;
+  const noCnt = planNoCount();
+  head += `<tr><th class="pcorner ptog" colspan="3"><button type="button" data-tg="sum" class="${planHideSum?"":"on"}">Übersicht ${planHideSum?"▸":"▾"}</button>`
+    + (segs.length ? `<button type="button" data-tg="grp" class="${planHideGrp?"":"on"}">Gruppen ${planHideGrp?"▸":"▾"}</button>` : "") + `</th>`;
   for(const p of shown){
     const full = `${p.vorname||""} ${p.nachname||""}`.trim(), short = `${p.vorname||""} ${(p.nachname||"").charAt(0)}.`.trim();
-    head += `<th class="pname${p.id===me.id?" mine":""}${planGStart.has(p.id)?" gs":""}" title="${esc(full)}"><span class="pfull">${esc(full)}</span><span class="pshort">${esc(short)}</span></th>`;
+    head += `<th class="pname${p.id===me.id?" mine":""}${planGStart.has(p.id)?" gs":""}${noCnt.has(p.id)?" nocnt":""}" title="${esc(full)}${noCnt.has(p.id)?" – wird rechts nicht gezählt":""}"><span class="pfull">${esc(full)}</span><span class="pshort">${esc(short)}</span></th>`;
   }
   head += `<th class="pcblank pc1" colspan="${DAY_COLS.length}"></th></tr></thead>`;
   const n = shown.length, cm = planCountMap(), dc = DAY_COLS.length;
@@ -1843,14 +1886,14 @@ function renderPlan(){
     }
     return `<td class="psv" data-su="${p.id}" data-sk="${k}"></td>`;
   }).join("") + `<td class="pcblank pc1" colspan="${dc}"></td></tr>`;
-  const sumHtml = n ? sumRow("we","WE <small>Wochenenden</small>")
+  const sumHtml = n ? (planHideSum ? "" : sumRow("we","WE <small>Wochenenden</small>")
     + sumRow("u","U <small>Urlaubstage</small>")
     + sumRow("entitlement","Urlaubsanspruch " + planY,"pgap")
     + sumRow("carryover","Resturlaub " + (planY-1))
     + sumRow("left","Noch planbar","pleft")
     + sumRow("F","Frühschicht","pgap")
     + sumRow("S","Spätschicht")
-    + sumRow("N","Nachtschicht")
+    + sumRow("N","Nachtschicht"))
     + `<tr class="plabels"><th class="pmon" title="Monat">Mon.</th><th class="pkw">KW</th><th class="pday">Datum</th>${shown.map(p=>`<td data-gu="${p.id}"></td>`).join("")}${DAY_COLS.map(([k, l], i) => `<th class="pcnth${i===0?" pc1":""}" title="Anzahl Personen pro Tag: ${l}">${k}</th>`).join("")}</tr>` : "";
   head = head.replace("</thead>", sumHtml + "</thead>");
   const wrap = document.querySelector(".planwrap"), keepX = wrap.scrollLeft, keepY = wrap.scrollTop;
@@ -1876,8 +1919,9 @@ window.addEventListener("resize", () => { if($("planDlg").open) stickPlanHead();
 const DAY_COLS = [["F","Früh"],["S","Spät"],["N","Nacht"],["U","Urlaub"],["K","Krank"],["WE","WE"]];
 function planCountMap(){ const m = {}; for(const s of planShifts()) m[s.name] = planCountOf(s); return m; }
 function dayCounts(key, cm, weDay){
-  const c = {F:0, S:0, N:0, U:0, K:0, WE:0};
+  const c = {F:0, S:0, N:0, U:0, K:0, WE:0}, skip = planNoCount();
   for(const p of planMembers){
+    if(skip.has(p.id)) continue;
     const v = plan[p.id + "|" + key]; if(!v) continue;
     const t = cm[v] || planCountOf({name:v});
     if(t === "F" || t === "S" || t === "N") c[t]++;
@@ -1977,7 +2021,7 @@ const peRow = (s = {}) => `<div class="perow"><input data-k="abbr" maxlength="3"
   <select data-k="count" title="Zählt in der Übersicht als">${PLAN_COUNTS.map(([v,l]) => `<option value="${v}"${(s.count||"work")===v?" selected":""}>${l}</option>`).join("")}</select>
   <input type="color" data-k="color" value="${esc(s.color || "#e5e7eb")}"><button type="button" class="danger" data-perm title="Entfernen">✕</button></div>`;
 $("planEditBtn").onclick = () => {
-  $("planHol").hidden = true; $("planGrp").hidden = true;
+  $("planHol").hidden = true; $("planGrp").hidden = true; $("planCnt").hidden = true;
   const ab = planAbbrs(planShifts());
   $("planEditRows").innerHTML = `<div class="perow pehead"><span>Kürzel</span><span>Name</span><span>Zählt als</span><span>Farbe</span><span></span></div>`
     + planShifts().map(s => peRow({name:s.name, abbr:ab[s.name], color:s.color || planColor(s)[0], count:planCountOf(s)})).join("");
@@ -2018,7 +2062,7 @@ function grpMemHtml(){
 $("planGrpBtn").onclick = () => {
   $("planGrpList").innerHTML = ((deps.find(d=>d.id===planDep)||{}).plan_groups || []).map(grpRow).join("");
   $("planGrpMem").innerHTML = ""; grpMemHtml();
-  $("planEdit").hidden = true; $("planHol").hidden = true; $("planGrp").hidden = false;
+  $("planEdit").hidden = true; $("planHol").hidden = true; $("planCnt").hidden = true; $("planGrp").hidden = false;
 };
 $("planGrpAdd").onclick = () => { $("planGrpList").insertAdjacentHTML("beforeend", grpRow({id: "g" + Date.now().toString(36)})); grpMemHtml(); $("planGrpList").lastElementChild.querySelector("input").focus(); };
 $("planGrpList").addEventListener("input", grpMemHtml);
@@ -2058,7 +2102,7 @@ $("planHolBtn").onclick = () => {
   const list = ((deps.find(d=>d.id===planDep)||{}).holidays || []).filter(h => h.day && h.day.startsWith(planY + "-")).sort((a,b)=>a.day.localeCompare(b.day));
   $("planHolYear").textContent = planY;
   $("planHolRows").innerHTML = list.map(holRow).join("");
-  $("planEdit").hidden = true; $("planGrp").hidden = true; $("planHol").hidden = false;
+  $("planEdit").hidden = true; $("planGrp").hidden = true; $("planCnt").hidden = true; $("planHol").hidden = false;
 };
 $("planHolRows").addEventListener("click", ev => { const b = ev.target.closest("[data-holrm]"); if(b) b.closest(".holrow").remove(); });
 $("planHolAdd").onclick = () => { $("planHolRows").insertAdjacentHTML("beforeend", holRow({day:`${planY}-${pad(planM)}-01`})); };
