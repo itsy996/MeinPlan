@@ -151,6 +151,7 @@
   .sigbox2{display:flex;align-items:center;justify-content:center;height:54px;min-height:0;border:1px dashed #c4cad4;border-radius:8px;background:#fff;padding:4px}
   #mySigImg{display:none;max-width:100%;max-height:42px}
   #mySigImg[src]{display:block}
+  .vh{position:absolute!important;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;left:-9999px}
   .sigbar{display:flex;justify-content:flex-start;align-items:center;margin-top:6px;gap:6px}
   .sigbar button{min-height:26px;padding:2px 9px;font-size:12px}
 
@@ -637,7 +638,7 @@
         <button id="codeUpload" type="button" class="primary">Bild hochladen</button>
         <button id="codeClear" type="button">Löschen</button>
       </div>
-      <input type="file" id="codeFile" accept="image/*" hidden>
+      <input type="file" id="codeFile" accept="image/*" class="vh">
     </div>
     <div class="card" id="sigCard">
       <h2 id="sigTitle">Unterschrift</h2>
@@ -646,7 +647,7 @@
         <button id="sigUpload" type="button" class="primary">Bild hochladen</button>
         <button id="sigClear" type="button">Löschen</button>
       </div>
-      <input type="file" id="sigFile" accept="image/*" hidden>
+      <input type="file" id="sigFile" accept="image/*" class="vh">
     </div>
     <div class="card" id="mySigCard" hidden>
       <h2>Meine Unterschrift (Abteilungsleiter)</h2>
@@ -655,7 +656,7 @@
         <button id="mySigUpload" type="button" class="primary">Bild hochladen</button>
         <button id="mySigClear" type="button">Löschen</button>
       </div>
-      <input type="file" id="mySigFile" accept="image/*" hidden>
+      <input type="file" id="mySigFile" accept="image/*" class="vh">
     </div>
   </aside>
 </main>
@@ -1343,9 +1344,13 @@ function showSignature(){
   $("codeCard").querySelector("h2").textContent = other ? `Arbeits-Code – ${fullName(viewed)}` : "Arbeits-Code";
 }
 // Bild einlesen: entweder verkleinern (Unterschrift) oder in festes Format einpassen (Code)
+// Datei zuerst komplett einlesen (FileReader) – zuverlässiger in Safari als ObjectURL
+function fileToDataURL(file){
+  return new Promise((ok, fail) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => fail(fr.error); fr.readAsDataURL(file); });
+}
 function readImage(file, box){
-  return new Promise((ok, fail) => {
-    const url = URL.createObjectURL(file), img = new Image();
+  return fileToDataURL(file).then(src => new Promise((ok, fail) => {
+    const img = new Image();
     img.onload = () => {
       const c = document.createElement("canvas"), g = c.getContext("2d");
       if(box){                                   // fester Rahmen, weißer Hintergrund, Bild mittig
@@ -1357,50 +1362,47 @@ function readImage(file, box){
         c.width = Math.round(img.width*sc); c.height = Math.round(img.height*sc);
         g.drawImage(img, 0, 0, c.width, c.height);
       }
-      URL.revokeObjectURL(url); ok({data: c.toDataURL("image/png"), w: c.width, h: c.height});
+      ok({data: c.toDataURL("image/png"), w: c.width, h: c.height});
     };
-    img.onerror = () => { URL.revokeObjectURL(url); fail(); };
-    img.src = url;
-  });
+    img.onerror = () => fail(new Error("decode"));
+    img.src = src;
+  }));
+}
+// gemeinsamer Ablauf für Bild-Uploads: Datei holen, verarbeiten, Fehler sichtbar machen
+async function handleImageInput(input, work){
+  const f = input.files && input.files[0];
+  if(!f){ input.value = ""; return; }
+  setStatus("Bild wird geladen …");
+  try{ await work(f); }
+  catch(e){ console.error(e); setStatus("Bild konnte nicht gespeichert werden.", true);
+    alert("Das Bild konnte nicht gelesen werden. Bitte ein PNG- oder JPG-Bild wählen."); }
+  finally{ input.value = ""; }
 }
 const CODE_MM = {w:50.25, h:16.43};                       // Größe in Excel (mm)
 const CODE_PX = {w:603, h:197};                           // 12 px pro mm → scharf
 $("codeUpload").onclick = () => $("codeFile").click();
-$("codeFile").onchange = async ev => {
-  const f = ev.target.files[0]; ev.target.value = ""; if(!f) return;
-  try{ const r = await readImage(f, CODE_PX); await saveProfile({barcode: r.data}); showSignature(); }
-  catch(e){ alert("Das Bild konnte nicht gelesen werden."); }
-};
+$("codeFile").onchange = ev => handleImageInput(ev.target, async f => {
+  const r = await readImage(f, CODE_PX); await saveProfile({barcode: r.data}); showSignature();
+});
 $("codeClear").onclick = async () => { await saveProfile({barcode:null}); showSignature(); };
 $("mySigUpload").onclick = () => $("mySigFile").click();
-$("mySigFile").onchange = async ev => {
-  const f = ev.target.files[0]; ev.target.value = ""; if(!f) return;
-  try{
-    const r = await readImage(f);
-    const st = Object.assign({}, me.settings || {}, {sigSize:{w:r.w, h:r.h}});
-    const {error} = await sb.from("profiles").update({signature:r.data, settings:st}).eq("id", me.id);
-    if(error) return setStatus(deMsg(error), true);
-    me.signature = r.data; me.settings = st; setStatus("Gespeichert ✓"); showSignature();
-  } catch(e){ alert("Das Bild konnte nicht gelesen werden."); }
-};
+$("mySigFile").onchange = ev => handleImageInput(ev.target, async f => {
+  const r = await readImage(f);
+  const st = Object.assign({}, me.settings || {}, {sigSize:{w:r.w, h:r.h}});
+  const {error} = await sb.from("profiles").update({signature:r.data, settings:st}).eq("id", me.id);
+  if(error) return setStatus(deMsg(error), true);
+  me.signature = r.data; me.settings = st; setStatus("Gespeichert ✓"); showSignature();
+});
 $("mySigClear").onclick = async () => {
   const {error} = await sb.from("profiles").update({signature:null}).eq("id", me.id);
   if(!error){ me.signature = null; showSignature(); }
 };
 $("sigUpload").onclick = () => $("sigFile").click();
-$("sigFile").onchange = ev => {
-  const f = ev.target.files[0]; ev.target.value = ""; if(!f) return;
-  const url = URL.createObjectURL(f), img = new Image();
-  img.onload = async () => {
-    const sc = Math.min(1, 600/img.width, 300/img.height), c = document.createElement("canvas");
-    c.width = Math.round(img.width*sc); c.height = Math.round(img.height*sc);
-    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-    S.sigSize = {w:c.width, h:c.height};
-    await saveProfile({signature: c.toDataURL("image/png"), settings: S}); showSignature();
-  };
-  img.onerror = () => { URL.revokeObjectURL(url); alert("Das Bild konnte nicht gelesen werden."); };
-  img.src = url;
-};
+$("sigFile").onchange = ev => handleImageInput(ev.target, async f => {
+  const r = await readImage(f);
+  S.sigSize = {w:r.w, h:r.h};
+  await saveProfile({signature: r.data, settings: S}); showSignature();
+});
 $("sigClear").onclick = async () => { await saveProfile({signature:null}); showSignature(); };
 
 /* =====================================================================
