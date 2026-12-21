@@ -773,7 +773,7 @@
   </div>
   <div id="planCnt" hidden>
     <h3>Wer wird rechts gezählt?</h3>
-    <p class="muted">Gilt für die Spalten F, S, N, U, K und WE – nur für dich, in diesem Browser.</p>
+    <p class="muted">Gilt für die Spalten F, S, N, und WE – nur für dich, in diesem Browser.</p>
     <div id="planCntList" class="grpmem"></div>
     <div class="acts" style="margin-top:10px"><button type="button" id="planCntAll">Alle</button><button type="button" id="planCntNone">Keine</button><span style="flex:1"></span><button type="button" class="primary" id="planCntClose">Fertig</button></div>
   </div>
@@ -1952,9 +1952,10 @@ function planCountMap(){ const m = {}; for(const s of planShifts()) m[s.name] = 
 function dayCounts(key, cm, weDay){
   const c = {F:0, S:0, N:0, U:0, K:0, WE:0}, skip = canEditPlanShifts() ? planNoCount() : new Set();
   for(const p of planMembers){
-    if(skip.has(p.id)) continue;
     const v = plan[p.id + "|" + key]; if(!v) continue;
     const t = cm[v] || planCountOf({name:v});
+    // Urlaub und Krank zählen immer alle; F/S/N/WE nur die ausgewählten Personen
+    if(skip.has(p.id)){ if(t === "u" || t === "hu") c.U += 1; if(t === "k" || (t === "off" && /krank/i.test(v))) c.K++; continue; }
     if(t === "F" || t === "S" || t === "N") c[t]++;
     if(t === "u" || t === "hu") c.U += 1;   // pro Tag: auch halber Urlaubstag = 1 Person
     if(t === "k" || (t === "off" && /krank/i.test(v))) c.K++;
