@@ -563,6 +563,7 @@
       <label>Vorname<input id="suVor" autocomplete="given-name" required></label>
       <label>Nachname<input id="suNach" autocomplete="family-name" required></label>
       <label>Abteilung<select id="suDep" required><option value="">– bitte wählen –</option></select></label>
+      <label id="suGrpL" hidden>Gruppe<select id="suGrp"></select></label>
       <label>E-Mail<input id="suEmail" type="email" autocomplete="username" required></label>
       <label>Passwort (mind. 8 Zeichen)<input id="suPass" type="password" autocomplete="new-password" minlength="8" required></label>
       <button class="primary go" type="submit">Konto erstellen</button>
@@ -937,7 +938,16 @@ $("tabSignup").addEventListener("click", async () => {
   $("suDep").innerHTML = `<option value="">– bitte wählen –</option>` + deps.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join("");
   $("suDep").required = deps.length > 0;      // erstes Konto (Admin) geht auch ohne Abteilung
   $("suDep").closest("label").hidden = !deps.length;
+  fillSignupGroups();
 });
+// Gruppen der gewählten Abteilung (aus dem Arbeitsplan) – Pflichtauswahl, "Ohne Gruppe" möglich
+function fillSignupGroups(){
+  const d = deps.find(x => x.id === $("suDep").value), gs = ((d && d.plan_groups) || []).filter(g => g && g.id && g.name);
+  $("suGrpL").hidden = !gs.length;
+  $("suGrp").required = gs.length > 0;
+  $("suGrp").innerHTML = gs.length ? `<option value="">– bitte wählen –</option>` + gs.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join("") + `<option value="__none">Ohne Gruppe</option>` : "";
+}
+$("suDep").addEventListener("change", fillSignupGroups);
 $("tabSignup").onclick = () => { $("tabSignup").classList.add("on"); $("tabLogin").classList.remove("on"); $("loginForm").hidden=true; $("signupForm").hidden=false; authMsg(""); };
 
 $("loginForm").onsubmit = async ev => {
@@ -950,7 +960,8 @@ $("signupForm").onsubmit = async ev => {
   ev.preventDefault(); authMsg("Konto wird erstellt …");
   const {data, error} = await sb.auth.signUp({
     email:$("suEmail").value.trim(), password:$("suPass").value,
-    options:{ data:{vorname:$("suVor").value.trim(), nachname:$("suNach").value.trim(), department_id:$("suDep").value},
+    options:{ data:{vorname:$("suVor").value.trim(), nachname:$("suNach").value.trim(), department_id:$("suDep").value,
+                     plan_group: $("suGrpL").hidden || $("suGrp").value === "__none" ? "" : $("suGrp").value},
               emailRedirectTo: location.origin + location.pathname }
   });
   if(error) return authMsg(deMsg(error), true);
